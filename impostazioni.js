@@ -1,7 +1,7 @@
 // Pagina Impostazioni: stesso menu e stesse sezioni del display. Per ora si guarda soltanto.
 import * as D from './dati.js';
 import { crea, icona, pillola } from './disegni.js';
-import { scheda, testata, riga, rigaSiNo, nota } from './pezzi.js';
+import { scheda, testata, riga, rigaSiNo, nota, NON_QUI } from './pezzi.js';
 
 const tessera = (dove, simbolo, tinta, titolo, spiega) => {
   const a = crea('a', 'tessera ' + tinta, crea('span', 'cerchio', icona(simbolo)),
@@ -24,7 +24,7 @@ function menu(s) {
     tessera('copia', 'copia', 't_grigio', 'Copia', 'Copia e ripristino'),
     tessera('sonde', 'termometro', 't_arancio', 'Sonde', 'Correzione sonde'),
     tessera('telegram', 'telegram', 't_cielo', 'Telegram', 'Dal telefono'),
-    tessera('app', 'telefono', 't_verde', 'Web app', 'Installazione e versione'))];
+    tessera('app', 'telefono', 't_verde', 'Web app', 'Collegamento e versione'))];
 }
 
 const menuClima = () => [crea('div', 'menu',
@@ -129,5 +129,5 @@ export function impostazioni(s, letti, dove) {
   a.href = '#impostazioni' + (indietro && '/' + indietro);
   const dentro = dove === 'clima' || dove === 'app' || s ? contenuto(s, letti) : null;
   return [crea('div', 'titolo larga', a, crea('h2', '', titolo)),
-    ...(dentro ?? [nota('Impostazioni non ancora lette dalla centralina.')]), soloVista && dentro && nota(SOLO_VISTA)].filter(Boolean);
+    ...(dentro ?? [nota(letti.assenti ? NON_QUI : 'Impostazioni non ancora lette dalla centralina.')]), soloVista && dentro && nota(SOLO_VISTA)].filter(Boolean);
 }

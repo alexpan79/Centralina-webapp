@@ -2,6 +2,7 @@
 // Regola: null = dato non disponibile. Mai un valore inventato, mai uno 0 al suo posto.
 
 export const VECCHI_S = 35;   // oltre questa età i dati sono "vecchi"
+const NIENTE_S = 15;           // collegati da tanto senza ricevere niente
 
 export const manca = v => v === null || v === undefined;
 
@@ -60,8 +61,10 @@ export const MODI = { programma: 'Programma', manuale: 'Ispezione notturna', tes
                       periodo: 'Test periodo', emergenza: 'Emergenza' };
 export const MANUALE = ['Spenta', 'Alba veloce', 'Accesa', 'Tramonto veloce'];
 
-// Nome del programma in uso; e = risposta di prog_elenco
-export function programma(n, e) {
+// Nome del programma in uso; l = "luci" di stato, e = risposta di prog_elenco
+export function programma(l, e) {
+  if (l?.programma_nome) return { testo: String(l.programma_nome) };
+  const n = l?.programma;
   if (n === undefined) return { testo: 'non disponibile', na: true };
   return { testo: n === null ? 'Personalizzato (modificato a mano)' : n === 5 ? 'Naturale (alba e tramonto reali)'
                   : e?.programmi?.[n]?.nome ?? `Programma ${n + 1}` };
@@ -88,11 +91,16 @@ export function giornata(s) {
 
 export const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
-// Le ore di oggi, calcolate come fa il display: i = risposta di luci_leggi. null = non si sanno
+// Le ore di oggi, calcolate come fa il display: i = risposta di luci_leggi. null = non si sanno.
+// Senza luci_leggi si sanno solo inizio, fine e ore di luce: il resto è null.
 export function orari(s, i) {
   const l = s.luci ?? {};
-  if (manca(l.alba) || manca(l.tramonto) || manca(i?.rampa) || manca(i?.sovrapp)) return null;
-  const alba = minuti(l.alba), notte = minuti(l.tramonto), giorno = alba + i.rampa, tramonto = notte - i.rampa;
+  if (manca(l.alba) || manca(l.tramonto)) return null;
+  const alba = minuti(l.alba), notte = minuti(l.tramonto);
+  if (manca(i?.rampa) || manca(i?.sovrapp)) {
+    return { alba, notte, luce: notte - alba, giorno: null, tramonto: null, neonSu: null, neonGiu: null };
+  }
+  const giorno = alba + i.rampa, tramonto = notte - i.rampa;
   return { alba, giorno, tramonto, notte, neonSu: giorno - i.sovrapp, neonGiu: tramonto + i.sovrapp, luce: notte - alba };
 }
 
@@ -101,7 +109,7 @@ export function prossimoEvento(s, i) {
   if (!o || manca(s.ora)) return null;
   const m = minuti(s.ora.slice(11));
   const eventi = [['Inizio alba', o.alba], ['Neon accesi', o.neonSu], ['Fine alba', o.giorno], ['Inizio tramonto', o.tramonto],
-                  ['Neon spenti', o.neonGiu], ['Notte', o.notte]].filter(e => e[1] > m).sort((a, b) => a[1] - b[1]);
+                  ['Neon spenti', o.neonGiu], ['Notte', o.notte]].filter(e => e[1] !== null && e[1] > m).sort((a, b) => a[1] - b[1]);
   const [nome, ora] = eventi[0] ?? ['Alba di domani', o.alba + 1440], fra = ora - m;
   return { nome, ora: hhmm(ora % 1440 || (ora === 1440 ? 1440 : 0)), fra: fra >= 60 ? `tra ${Math.floor(fra / 60)} h ${fra % 60} min` : `tra ${fra} min` };
 }
@@ -142,17 +150,28 @@ export function allarmi(s) {
 }
 export const haAllarme = (s, inizio) => (s.allarmi ?? []).some(a => String(a.c).startsWith(inizio));
 
-// Quando sono stati misurati i dati (ms): "ts" della centralina o, se le manca l'ora, l'arrivo al telefono
+// Quando sono stati misurati i dati (ms): "ts" della centralina o, se le manca l'ora, l'arrivo al telefono (null = non si sa)
 export const quando = (s, ricevuto) => manca(s.ts) ? ricevuto : s.ts * 1000;
 export function eta(s, ricevuto, adesso = Date.now()) {
+  if (quando(s, ricevuto) === null) return Infinity;
   return Math.max(0, adesso - ricevuto, adesso - quando(s, ricevuto)) / 1000;
 }
 
-// Com'è messo il collegamento. c = { rete: 'collegato'|'assente', online: true|false|null, stato, ricevuto }
+// Com'è messo il collegamento. c = { rete: 'collegato'|'assente'|'attesa'|'rifiutato', online: true|false|null, stato, ricevuto,
+// e solo con il server: collegatoDa (ms), vietato (il server non fa leggere), riprendo (app tornata in primo piano) }
 export function situazione(c, adesso = Date.now()) {
-  if (c.rete !== 'collegato') return { problema: true, vecchi: true, testo: 'Telefono non collegato al server' };
+  if (c.rete === 'rifiutato') return { problema: true, vecchi: true, testo: 'Utente o password rifiutati' };
+  if (c.rete === 'assente') {
+    return { problema: true, vecchi: true, testo: navigator.onLine === false ? 'Telefono senza Internet' : 'Telefono non collegato al server' };
+  }
+  if (c.rete === 'attesa') return { problema: false, vecchi: true, testo: 'Collegamento in corso' };
+  if (c.vietato) return { problema: true, vecchi: true, testo: 'Lettura non permessa' };
   if (c.online === false) return { problema: true, vecchi: true, testo: 'Centralina non collegata' };
-  if (!c.stato) return { problema: false, vecchi: true, testo: 'In attesa dei dati' };
+  if (!c.stato) {
+    return adesso - c.collegatoDa > NIENTE_S * 1000 ? { problema: true, vecchi: true, testo: 'Nessun dato' }
+                                                   : { problema: false, vecchi: true, testo: 'In attesa dei dati' };
+  }
+  if (c.riprendo) return { problema: false, vecchi: true, testo: 'Aggiornamento in corso' };
   if (eta(c.stato, c.ricevuto, adesso) > VECCHI_S) return { problema: true, vecchi: true, testo: 'Dati vecchi' };
   return { problema: false, vecchi: false, testo: 'Centralina collegata' };
 }

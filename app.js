@@ -1,32 +1,49 @@
 // Avvio, cambio di pagina e aggiornamento dell'app. Le pagine sono in pagine.js, impostazioni.js e grafici.js.
 import * as D from './dati.js';
 import { trasforma } from './disegni.js';
-import { collega } from './collegamento.js';
+import * as C from './collegamento.js';
 import { dati, ambiente, luci, programmi, test } from './pagine.js';
 import { impostazioni } from './impostazioni.js';
 import { grafici, cambiaGiorno } from './grafici.js';
 
-const VERSIONE = '0.2.0';   // uguale a quella di sw.js: si cambiano insieme
+const VERSIONE = '0.3.0';   // uguale a quella di sw.js: si cambiano insieme
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- aggiornamento della pagina
 
 let ultimo = null;
 
+// Che cosa fare, sotto lo stato del collegamento
+const CONSIGLI = {
+  'Utente o password rifiutati': 'Tocca "Dimentica" e riscrivi i dati.',
+  'Telefono non collegato al server': "Controlla Internet, nome del server e porta. L'app riprova da sola.",
+  'Lettura non permessa': "Controlla il codice e i permessi dell'utente sul server.",
+  'Nessun dato': "Controlla il codice e che sulla centralina sia acceso l'invio alla web app.",
+};
+
 function intestazione() {
-  if (!ultimo) return;
+  if (!ultimo) {
+    $('collegamento').textContent = 'Da collegare';
+    $('aggiornato').textContent = 'Nessun dato';
+    $('accesso_stato').textContent = '';
+    document.body.classList.remove('problema');
+    document.body.classList.add('vecchi');
+    return;
+  }
   const sit = D.situazione(ultimo);
   $('collegamento').textContent = sit.testo;
   document.body.classList.toggle('problema', sit.problema);
   document.body.classList.toggle('vecchi', sit.vecchi);
-  $('aggiornato').textContent = !ultimo.stato ? 'Nessun dato ricevuto'
-    : (sit.vecchi ? 'Ultimo dato: ' : 'Aggiornato alle ') + D.oraTesto(D.quando(ultimo.stato, ultimo.ricevuto));
+  $('accesso_stato').textContent = sit.testo + (CONSIGLI[sit.testo] ? '. ' + CONSIGLI[sit.testo] : '');
+  const quando = ultimo.stato && D.quando(ultimo.stato, ultimo.ricevuto);
+  $('aggiornato').textContent = !ultimo.stato ? 'Nessun dato ricevuto' : quando === null ? 'Ultimo dato: ora sconosciuta'
+    : (sit.vecchi ? 'Ultimo dato: ' : 'Aggiornato alle ') + D.oraTesto(quando);
 }
 
 function mostra(c) {
   ultimo = c;
+  pannelli();
   intestazione();
-  const s = c.stato;
   disegna();
 }
 
@@ -63,15 +80,39 @@ document.addEventListener('click', e => {
   disegna();
 });
 
-const collegamento = collega(mostra);
+// Che cosa si vede in Web app e in alto: dipende da dove arrivano i dati
+function pannelli() {
+  const modo = C.modo();
+  $('demo').hidden = modo !== 'demo';
+  $('accesso').hidden = modo !== 'nessuno';
+  $('collegata').hidden = modo !== 'server';
+  $('vedi_demo').hidden = modo === 'demo';
+  $('in_demo').hidden = modo !== 'demo';
+  $('server').textContent = C.nomeServer();
+}
+
+$('caso').append(...C.elencoCasi.map(c => new Option(c.nome, c.id)));
+$('caso').addEventListener('change', e => C.scegliCaso(e.target.value));
+$('accesso').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const errore = C.entra({ server: f.server.value, porta: f.porta.value, utente: f.utente.value, password: f.password.value,
+                           codice: f.codice.value }, f.ricorda.checked);
+  $('accesso_errore').textContent = errore;
+  if (!errore) { e.target.reset(); location.hash = '#dati'; }
+});
+$('dimentica').addEventListener('click', () => {
+  if (confirm('Cancellare da questo telefono server, utente, password e codice?')) C.dimentica();
+});
+$('vedi_demo').addEventListener('click', () => { $('caso').value = 'bene'; C.mostraDemo(true); location.hash = '#dati'; });
+for (const id of ['in_demo', 'esci_demo']) {
+  $(id).addEventListener('click', () => { C.mostraDemo(false); if (C.modo() === 'nessuno') location.hash = '#impostazioni/app'; });
+}
+
+C.collega(mostra);
+if (C.modo() === 'nessuno') location.replace('#impostazioni/app');
 setInterval(intestazione, 1000);   // l'età dei dati cresce anche se non arriva niente
 
-$('demo').hidden = !collegamento.demo;
-if (collegamento.demo) {
-  $('caso').append(...collegamento.casi.map(c => new Option(c.nome, c.id)));
-  $('caso').addEventListener('change', e => collegamento.scegli(e.target.value));
-  $('server').textContent = 'Questa versione mostra solo dati finti. Le impostazioni del server arriveranno con il collegamento vero.';
-}
 $('versione').textContent = 'Versione della web app: ' + VERSIONE;
 $('installata').hidden = !(matchMedia('(display-mode: standalone)').matches || navigator.standalone);
 

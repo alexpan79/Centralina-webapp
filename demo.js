@@ -168,7 +168,8 @@ export function avviaDemo(ascolta) {
     ascolta(c);
   }
   manda();
-  setInterval(manda, 10000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) manda(); });
-  return { scegli(id) { caso = id in CASI ? id : 'bene'; scelto = Date.now(); manda(); } };
+  const timer = setInterval(manda, 10000), visibile = () => { if (!document.hidden) manda(); };
+  document.addEventListener('visibilitychange', visibile);
+  const ferma = () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibile); };
+  return { ferma, scegli(id) { caso = id in CASI ? id : 'bene'; scelto = Date.now(); manda(); } };
 }

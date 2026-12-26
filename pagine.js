@@ -2,7 +2,7 @@
 // s = "stato"; letti = risposte dei comandi che leggono, con il loro nome (prog_elenco, luci_leggi...)
 import * as D from './dati.js';
 import { crea, icona, cerchio, pillola, barra, arcoLed, lampada, arcoSole } from './disegni.js';
-import { scheda, testata, riga, nota } from './pezzi.js';
+import { scheda, testata, riga, nota, NON_QUI } from './pezzi.js';
 
 // ---------------------------------------------------------------- Dati (i widget del display)
 
@@ -85,8 +85,8 @@ function accessori(c) {
 function programmaInUso(s, letti) {
   const g = D.giornoProgramma(s, letti.luci_leggi), o = D.orari(s, letti.luci_leggi);
   return scheda(testata('libro', 'verde', 'Programma luci'),
-    crea('div', 'grosso', D.programma(s.luci?.programma, letti.prog_elenco).testo),
-    crea('div', 'nota', [g?.testo ?? 'Orari non disponibili', o && `luce oggi ${D.hhmm(o.luce)} h`].filter(Boolean).join(', ')),
+    crea('div', 'grosso', D.programma(s.luci, letti.prog_elenco).testo),
+    crea('div', 'nota', [g?.testo, o && `luce oggi ${D.hhmm(o.luce)} h`].filter(Boolean).join(', ') || 'Orari non disponibili'),
     g && g.parte !== null && barra(g.parte, 0, 1, 'verde'));
 }
 
@@ -186,10 +186,10 @@ export function luci(s, letti) {
   const neon = (n, v) => canale('Neon ' + (n + 1), crea('span', 'quadrante', lampada(v)), quando(n + 3),
     D.manca(v) ? '--' : l.test === n + 1 ? 'Test' : v ? 'Acceso' : 'Spento', v ? 'neon' : 'grigio');
   return [
-    crea('div', 'c dati larga', testata('libro', 'verde', D.programma(l.programma, letti.prog_elenco).testo,
+    crea('div', 'c dati larga', testata('libro', 'verde', D.programma(l, letti.prog_elenco).testo,
         altro ? pillola(altro, 'viola') : giorno && crea('small', 'nota', giorno.testo)),
       crea('div', 'fasi', ...FASI.map(([id, nome, colore]) =>
-        crea('span', g.fase === id ? 'ora ' + colore : '', icona(id === 'notte' ? 'luna' : 'sole'), crea('small', '', nome), o ? D.hhmm(o[id]) : '--:--'))),
+        crea('span', g.fase === id ? 'ora ' + colore : '', icona(id === 'notte' ? 'luna' : 'sole'), crea('small', '', nome), o && o[id] !== null ? D.hhmm(o[id]) : '--:--'))),
       riga('Ore di luce', o ? { testo: D.hhmm(o.luce) + ' h' } : orario(null)),
       riga('Modo', D.testo(D.MODI[l.modo] ?? l.modo)),
       l.modo === 'manuale' && riga('Ispezione', D.testo(D.MANUALE[l.manuale])),
@@ -207,15 +207,16 @@ const COLORI = ['blu', 'ambra', 'verde', 'viola', 'arancio', 'ciano'];
 
 export function programmi(s, letti) {
   const e = letti.prog_elenco, inUso = s.luci?.programma;
-  if (!e) return [nota('Programmi non ancora letti dalla centralina.')];
   const una = (n, nome, righe) => crea('div', 'c dati programma' + (n === inUso ? ' uso' : ''),
     crea('span', 'cerchio ' + COLORI[n], String(n + 1)),
     crea('div', '', crea('div', 'nome', crea('strong', '', nome), n === inUso && pillola('In uso', 'verde')),
       ...righe.map(x => crea('small', '', x))));
+  const uso = crea('div', 'c dati uso_ora', cerchio('scudo', 'verde'),
+    crea('div', '', crea('small', '', 'Programma in uso'), crea('strong', '', D.programma(s.luci, e).testo)));
+  if (!e) return [uso, nota(letti.assenti ? NON_QUI : 'Programmi non ancora letti dalla centralina.')];
   const nat = e.naturale;
   return [
-    crea('div', 'c dati uso_ora', cerchio('scudo', 'verde'),
-      crea('div', '', crea('small', '', 'Programma in uso'), crea('strong', '', D.programma(inUso, e).testo))),
+    uso,
     ...e.programmi.map((p, n) => una(n, p.nome, [
       p.luce_iniz === p.luce_fin ? `Luce fissa ${p.luce_iniz} h, alba alle ${p.alba}` : `Luce da ${p.luce_iniz} a ${p.luce_fin} h, alba alle ${p.alba}`,
       `Dal ${p.inizio}, regime il ${p.fine}`,

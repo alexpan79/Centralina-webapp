@@ -31,6 +31,7 @@ h1 { font-size: 1.15em; font-weight: 700; }
                 background: color-mix(in srgb, var(--c) 18%, transparent); }
 .collegamento::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: currentColor;
                         box-shadow: 0 0 8px currentColor; }
+body.vecchi .collegamento { --c: var(--ambra); }
 body.problema .collegamento { --c: var(--rosso); }
 
 .demo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -288,3 +289,15 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
 }
 @media (max-width: 345px) { .grande .numero { font-size: 2.1em; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+/* Dati per collegarsi al server */
+.modulo { display: grid; gap: 12px; margin-top: 12px; }
+.modulo label { display: grid; gap: 5px; font-size: .9em; color: var(--grigio); }
+.modulo input { width: 100%; min-height: 46px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--testo);
+                border: 1px solid var(--bordo); border-radius: 12px; background: var(--incavo); }
+.modulo .spunta { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--testo); }
+.modulo .spunta input { flex: none; width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: #2563eb; }
+.errore_modulo { color: var(--rosso); }
+.errore_modulo:empty { display: none; }
+.secondario { width: 100%; margin-top: 12px; background: var(--incavo); border: 1px solid var(--bordo); color: var(--testo); }
+.modulo .secondario { margin-top: 0; }
+.demo button { flex: none; background: transparent; border: 1px solid #5c4a12; color: var(--ambra); padding: 0 12px; }

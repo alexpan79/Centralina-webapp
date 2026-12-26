@@ -1,7 +1,8 @@
 # Web app della centralina
 
 App installabile (PWA) per vedere da iPhone e Android lo stato di una centralina per allevamento di uccelli.
-**Versione attuale: solo demo, con dati finti.** Non si collega ancora a niente.
+Legge i dati da un server MQTT, con un collegamento cifrato (`wss`). Per ora si guarda soltanto.
+C'è anche una demo con dati finti.
 
 HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.
 
@@ -13,7 +14,8 @@ HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.
 | `pezzi.js` | schede e righe usate da più pagine |
 | `disegni.js` | icone, archi e altri pezzi grafici |
 | `dati.js` | dai campi di `stato` ai testi da mostrare |
-| `collegamento.js` | da dove arrivano i dati (per ora dalla demo) |
+| `collegamento.js` | collegamento al server MQTT, dati di accesso, scelta della demo |
+| `mqtt.esm.js` | libreria MQTT.js 5.18.1, copiata senza modifiche (`LICENZA-MQTT.md`) |
 | `demo.js` | dati finti e casi da provare |
 | `sw.js` | service worker: tiene sul telefono solo i file dell'app |
 | `strumenti/` | icone e controlli prima di pubblicare (Python) |
@@ -31,5 +33,7 @@ Poi aprire `http://localhost:8090`.
 1. Cambiare `VERSIONE` in `app.js` **e** in `sw.js`, uguali.
 2. `python strumenti/controlla.py`
 3. Commit e push. Chi ha già l'app vede "Aggiornamento disponibile".
+
+Server, utente, password e codice si scrivono nell'app e restano nel browser del telefono.
 
 Questo repository è pubblico: non mettere mai password, indirizzi, nomi di rete, coordinate o firmware.

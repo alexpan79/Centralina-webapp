@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' wss:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Centralina</title>
 <meta name="description" content="Stato della centralina dell'allevamento">
 <meta name="theme-color" content="#0b1120">
@@ -30,6 +31,7 @@
   <strong>DATI FINTI</strong>
   <label for="caso" class="nascosta">Caso da provare</label>
   <select id="caso"></select>
+  <button type="button" id="esci_demo">Esci</button>
 </div>
 
 <div id="nuova" class="nuova" role="status" hidden>
@@ -48,7 +50,27 @@
     <div id="web_app" class="pagina" hidden>
       <div class="c">
         <h2>Collegamento</h2>
-        <p id="server"></p>
+        <form id="accesso" class="modulo" autocomplete="off" hidden>
+          <p class="nota">Scrivi i dati del server MQTT. Il codice è sul display, in Impostazioni, Web app.</p>
+          <label>Server <input name="server" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="url"></label>
+          <label>Porta <input name="porta" required value="8084" inputmode="numeric" autocomplete="off"></label>
+          <label>Utente <input name="utente" required maxlength="64" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+          <label>Password <input name="password" type="password" required maxlength="64" autocomplete="off"></label>
+          <label>Codice della centralina <input name="codice" required maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+          <label class="spunta"><input name="ricorda" type="checkbox" checked> <span>Ricorda su questo telefono</span></label>
+          <p class="nota">I dati restano nel browser di questo telefono, anche la password: chi può usare il telefono può aprire l'app.
+            Se non li ricordi, vanno riscritti a ogni apertura.</p>
+          <p id="accesso_errore" class="errore_modulo" role="alert"></p>
+          <button type="submit">Collega</button>
+        </form>
+        <div id="collegata" class="modulo" hidden>
+          <p>Server: <strong id="server"></strong></p>
+          <p id="accesso_stato" class="nota"></p>
+          <p class="nota">I dati di accesso sono solo in questo telefono.</p>
+          <button type="button" id="dimentica" class="secondario">Dimentica</button>
+        </div>
+        <button type="button" id="vedi_demo" class="secondario">Guarda la demo con dati finti</button>
+        <button type="button" id="in_demo" class="secondario" hidden>Esci dalla demo</button>
       </div>
       <div class="c" id="guida">
         <h2>Metterla sul telefono</h2>

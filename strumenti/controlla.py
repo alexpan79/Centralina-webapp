@@ -1,4 +1,5 @@
 """Controlli prima di pubblicare. Uso: python strumenti/controlla.py"""
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 R = Path(__file__).resolve().parent.parent
 leggi = lambda f: (R / f).read_text(encoding="utf-8")
 guai = []
+MQTT = "a40456086c1ad93776f19e18585188e3bf2e8b2ab66ab48cf046c711e163638e"   # mqtt.esm.js di MQTT.js 5.18.1, copiato senza modifiche
 
 v = {f: re.search(r"VERSIONE = '([\d.]+)'", leggi(f)).group(1) for f in ("app.js", "sw.js")}
 if len(set(v.values())) != 1:
@@ -17,7 +19,10 @@ if elenco != veri:
     guai.append(f"elenco di sw.js diverso dai file: {sorted(elenco ^ veri)}")
 
 for f in sorted(veri | {"sw.js"}):
-    if not f.endswith(".png"):
+    if f == "mqtt.esm.js":
+        if hashlib.sha256((R / f).read_bytes()).hexdigest() != MQTT:
+            guai.append("mqtt.esm.js diverso dalla versione prevista")
+    elif not f.endswith(".png"):
         t = leggi(f)
         if re.search(r"""(src|href)=["']/|from ['"]/""", t):
             guai.append(f"{f}: percorso assoluto (su GitHub Pages non funziona)")
