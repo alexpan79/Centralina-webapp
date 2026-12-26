@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Centralina</title>
+<meta name="description" content="Stato della centralina dell'allevamento">
+<meta name="theme-color" content="#2f6f4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Centralina">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone/icona-192.png">
+<link rel="apple-touch-icon" href="icone/apple-touch-icon.png">
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<header>
+  <h1>Centralina</h1>
+  <p id="collegamento" class="collegamento" role="status"></p>
+  <p id="aggiornato" class="aggiornato"></p>
+</header>
+
+<!-- Solo in modalità demo: la scritta resta sempre visibile -->
+<div id="demo" class="demo" hidden>
+  <strong>DATI FINTI</strong>
+  <label for="caso" class="nascosta">Caso da provare</label>
+  <select id="caso"></select>
+</div>
+
+<div id="nuova" class="nuova" role="status" hidden>
+  <span>Aggiornamento disponibile</span>
+  <button type="button" id="aggiorna">Aggiorna</button>
+</div>
+
+<main>
+  <noscript>Per usare questa pagina serve JavaScript.</noscript>
+  <section id="home" class="pagina" aria-label="Home"></section>
+  <section id="luci" class="pagina" aria-label="Luci" hidden></section>
+  <section id="clima" class="pagina" aria-label="Clima" hidden></section>
+  <section id="altro" class="pagina" aria-label="Altro" hidden>
+    <div id="altro_dati" class="pagina"></div>
+    <div class="c">
+      <h2>Collegamento</h2>
+      <p id="impostazioni"></p>
+    </div>
+    <div class="c" id="guida">
+      <h2>Metterla sul telefono</h2>
+      <p id="installata" hidden>L'app è già aperta dalla schermata Home.</p>
+      <details>
+        <summary>iPhone (Safari)</summary>
+        <ol>
+          <li>Apri questa pagina con Safari.</li>
+          <li>Tocca Condividi, il quadrato con la freccia verso l'alto. Se non lo vedi, tocca prima i tre puntini.</li>
+          <li>Scorri e tocca "Aggiungi alla schermata Home".</li>
+          <li>Tocca "Aggiungi".</li>
+        </ol>
+      </details>
+      <details>
+        <summary>Android (Chrome)</summary>
+        <ol>
+          <li>Apri questa pagina con Chrome.</li>
+          <li>Tocca i tre puntini in alto a destra.</li>
+          <li>Tocca "Aggiungi a schermata Home" o "Installa app".</li>
+          <li>Conferma con "Installa".</li>
+        </ol>
+      </details>
+    </div>
+    <p id="versione" class="versione"></p>
+  </section>
+</main>
+
+<nav aria-label="Schermate">
+  <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+  <a href="#luci"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Luci</a>
+  <a href="#clima"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0zM12 9v8"/></svg>Clima</a>
+  <a href="#altro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Altro</a>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>
