@@ -1,0 +1,81 @@
+// Pagina Grafici, come sul display: temperatura, umidità e luce di un giorno a scelta, dalle 0 alle 24.
+import * as D from './dati.js';
+import { crea, svg, icona } from './disegni.js';
+import { scheda } from './pezzi.js';
+
+let giorno = null;   // "AAAA-MM-GG" scelto; null = oggi
+
+export function cambiaGiorno(passo, oggi) {
+  const g = D.aggiungiGiorni(giorno ?? oggi, passo);
+  giorno = g >= oggi ? null : g;
+}
+
+const L = 360, A = 200, SX = 34, DX = 8, SU = 8, GIU = 22, PASSI = 288, BUCO = 3;   // buchi oltre 15 minuti: la linea si ferma
+const x = i => SX + i / PASSI * (L - SX - DX);
+const testoSvg = (tx, ty, t, ancora) => { const e = svg('text', { x: tx, y: ty, 'text-anchor': ancora }); e.textContent = t; return e; };
+
+// Passo "tondo" della scala: da 2 a 4 righe
+function passoScala(ampiezza) {
+  for (let m = .1; ; m *= 10) for (const b of [1, 2, 5]) if (b * m * 4 >= ampiezza - 1e-9) return b * m;
+}
+
+function disegno(v, colore, ampiaMin, daZero, g) {
+  const veri = v.filter(n => !D.manca(n));
+  if (!veri.length) return crea('p', 'vuoto', 'Nessun dato registrato in questo giorno');
+  let min = daZero ? 0 : Math.min(...veri), max = Math.max(...veri);
+  if (max - min < ampiaMin) { if (!daZero) min -= (ampiaMin - (max - min)) / 2; max = min + ampiaMin; }
+  const passo = passoScala(max - min), giu = Math.floor(min / passo + 1e-9) * passo, righe = Math.ceil((max - giu) / passo - 1e-9);
+  const su = giu + righe * passo, y = n => A - GIU - (n - giu) / (su - giu) * (A - SU - GIU);
+  const pezzi = [];
+  if (g) {   // luci sotto la linea: neon fascia alta, LED 1 colonne alte quanto la sua luminosità
+    let neon = '', led = '';
+    const w = x(1) - x(0);
+    for (let i = 0; i < PASSI; i++) {
+      if (g.neon[i] > 0) neon += `M${x(i).toFixed(1)} ${SU}h${w.toFixed(2)}V${A - GIU}h${(-w).toFixed(2)}z`;
+      if (g.led[i] > 0) led += `M${x(i).toFixed(1)} ${A - GIU}h${w.toFixed(2)}v${(-(A - SU - GIU) * g.led[i] / 100).toFixed(1)}h${(-w).toFixed(2)}z`;
+    }
+    pezzi.push(svg('path', { d: neon || 'M0 0', class: 'g_neon' }), svg('path', { d: led || 'M0 0', class: 'g_led' }));
+  }
+  for (let k = 0; k <= righe; k++) {
+    const n = giu + k * passo;
+    pezzi.push(svg('path', { d: `M${SX} ${y(n).toFixed(1)}H${L - DX}`, class: 'g_riga' }), testoSvg(SX - 5, y(n) + 4, D.numero(n, passo < 1 ? 1 : 0), 'end'));
+  }
+  for (let h = 0; h <= 24; h += 4) pezzi.push(testoSvg(x(h * 12), A - 5, h, h === 24 ? 'end' : 'middle'));
+  let d = '', prima = -BUCO - 1;
+  v.forEach((n, i) => {
+    if (D.manca(n)) return;
+    d += (i - prima <= BUCO ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(n).toFixed(1);
+    prima = i;
+  });
+  pezzi.push(svg('path', { d, class: 'g_linea ' + colore }));
+  return svg('svg', { viewBox: `0 0 ${L} ${A}`, class: 'grafico', 'aria-hidden': 'true' }, ...pezzi);
+}
+
+const voce = (classe, nome) => crea('span', 'voce ' + classe, nome);
+
+export function grafici(s, letti, c) {
+  if (D.manca(s.ora) && !giorno) return [crea('p', 'nota larga', "Ora non disponibile: manca il giorno da mostrare.")];
+  const oggi = D.manca(s.ora) ? giorno : s.ora.slice(0, 10), scelto = giorno ?? oggi;
+  const g = c.storico?.(scelto);
+  const tasto = (passo, nome, fermo) => {
+    const b = crea('button', 'tondo' + (passo > 0 ? ' gira180' : ''), icona('indietro'));
+    b.type = 'button'; b.dataset.giorno = passo; b.setAttribute('aria-label', nome); b.disabled = fermo;
+    return b;
+  };
+  const estremi = (v, unita, dec, soloMax) => {
+    const veri = (v ?? []).filter(n => !D.manca(n));
+    if (!veri.length) return '';
+    return (soloMax ? '' : `min ${D.numero(Math.min(...veri), dec)}  `) + `max ${D.numero(Math.max(...veri), dec)} ${unita}`;
+  };
+  const uno = (titolo, v, unita, dec, colore, ampia, luci) => scheda(
+    crea('div', 'testa_grafico', titolo, crea('small', '', estremi(v, unita, dec, !!luci))),
+    v ? disegno(v, colore, ampia, !!luci, luci && g) : crea('p', 'vuoto', 'Dati non disponibili'));
+  return [
+    crea('div', 'c scegli_giorno larga', tasto(-1, 'Giorno prima', false),
+      crea('div', '', crea('strong', '', scelto === oggi ? 'Oggi' : D.dataTesto(scelto)), crea('small', '', D.dataBreve(scelto))),
+      tasto(1, 'Giorno dopo', scelto >= oggi)),
+    uno(crea('strong', '', 'Temperatura (SHT41)'), g?.t, '°C', 1, 'arancio', 2),
+    uno(crea('strong', '', 'Umidità (SHT41)'), g?.u, '%', 1, 'ciano', 10),
+    uno(crea('span', 'legenda', voce('v_lux', 'Lux (BH1750)'), voce('v_led', 'LED 1'), voce('v_neon', 'Neon 1')), g?.lux, 'lx', 0, 'blu', 10, true),
+  ];
+}

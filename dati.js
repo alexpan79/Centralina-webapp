@@ -25,14 +25,22 @@ export function percheSensore(s, nome) {
   return testi[s.sensori?.[nome]] ?? '';
 }
 
+export const STATI_LUCE = { ok: 'funziona', assente: 'non collegato', guasto: 'guasto' };
 export const STATI_SENSORE = { ok: 'funziona', assente: 'non collegata', guasto: 'guasta' };
 
 export function percheAmbiente(s) {
   return manca(s.amb_da) ? 'nessuna sonda ambiente funziona' : '';
 }
 
-const GIUDIZI = [[50, 'ottima'], [100, 'buona'], [150, 'leggermente inquinata'], [200, 'moderatamente inquinata'],
-                 [250, 'molto inquinata'], [350, 'gravemente inquinata'], [Infinity, 'estremamente inquinata']];
+// Giudizio e colore come sul display
+const GIUDIZI = [[50, 'ottima', 'verde'], [100, 'buona', 'verde'], [150, 'leggermente inquinata', 'ambra'],
+                 [200, 'moderatamente inquinata', 'arancio'], [250, 'molto inquinata', 'rosso'],
+                 [350, 'gravemente inquinata', 'rosso'], [Infinity, 'estremamente inquinata', 'rosso']];
+export function giudizio(iaq) {
+  if (manca(iaq)) return null;
+  const [, nome, colore] = GIUDIZI.find(g => iaq <= g[0]);
+  return { nome, colore };
+}
 
 // Aria (IAQ, CO2 e COV stimati). Con precisione 0 il valore non è affidabile e non si mostra;
 // con 1 si mostra con "in taratura".
@@ -44,8 +52,7 @@ export function aria(s, campo) {
   if (!(s.iaq_prec >= 1)) {
     return { testo: 'in taratura', na: true };
   }
-  const t = campo === 'iaq' ? `${numero(v)}, ${GIUDIZI.find(g => v <= g[0])[1]}`
-          : campo === 'voc_eq' ? numero(v, 2) + ' ppm' : numero(v) + ' ppm';
+  const t = campo === 'voc_eq' ? numero(v, 2) + ' ppm' : numero(v) + ' ppm';
   return { testo: t + (s.iaq_prec < 2 ? ' (in taratura)' : '') };
 }
 
@@ -53,10 +60,73 @@ export const MODI = { programma: 'Programma', manuale: 'Ispezione notturna', tes
                       periodo: 'Test periodo', emergenza: 'Emergenza' };
 export const MANUALE = ['Spenta', 'Alba veloce', 'Accesa', 'Tramonto veloce'];
 
-export function programma(n) {
+// Nome del programma in uso; e = risposta di prog_elenco
+export function programma(n, e) {
   if (n === undefined) return { testo: 'non disponibile', na: true };
-  return { testo: n === null ? 'Personalizzato' : n === 5 ? 'Naturale (alba e tramonto reali)' : `Programma ${n + 1}` };
+  return { testo: n === null ? 'Personalizzato (modificato a mano)' : n === 5 ? 'Naturale (alba e tramonto reali)'
+                  : e?.programmi?.[n]?.nome ?? `Programma ${n + 1}` };
 }
+
+// Chi comanda le luci, se non è il programma (null = il programma)
+export function comandaAltro(l) {
+  if (l.modo === 'manuale') return l.manuale === 2 ? 'Ispezione' : MANUALE[l.manuale] ?? 'Ispezione';
+  if (l.modo && l.modo !== 'programma') return MODI[l.modo] ?? l.modo;
+  return l.ripresa ? 'Ripresa' : null;
+}
+
+export const minuti = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+// Fase del giorno e parte già passata (0..1) fra inizio alba e fine tramonto; null = manca l'ora o gli orari.
+// "regime" è vero proprio dalla fine dell'alba all'inizio del tramonto.
+export function giornata(s) {
+  const l = s.luci ?? {};
+  if (manca(s.ora) || manca(l.alba) || manca(l.tramonto)) return { fase: null, parte: null };
+  const da = minuti(l.alba), a = minuti(l.tramonto), m = minuti(s.ora.slice(11));
+  if (m < da || m >= a) return { fase: 'notte', parte: null };
+  const parte = (m - da) / (a - da);
+  return { fase: l.regime ? 'giorno' : parte < .5 ? 'alba' : 'tramonto', parte };
+}
+
+export const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+
+// Le ore di oggi, calcolate come fa il display: i = risposta di luci_leggi. null = non si sanno
+export function orari(s, i) {
+  const l = s.luci ?? {};
+  if (manca(l.alba) || manca(l.tramonto) || manca(i?.rampa) || manca(i?.sovrapp)) return null;
+  const alba = minuti(l.alba), notte = minuti(l.tramonto), giorno = alba + i.rampa, tramonto = notte - i.rampa;
+  return { alba, giorno, tramonto, notte, neonSu: giorno - i.sovrapp, neonGiu: tramonto + i.sovrapp, luce: notte - alba };
+}
+
+export function prossimoEvento(s, i) {
+  const o = orari(s, i);
+  if (!o || manca(s.ora)) return null;
+  const m = minuti(s.ora.slice(11));
+  const eventi = [['Inizio alba', o.alba], ['Neon accesi', o.neonSu], ['Fine alba', o.giorno], ['Inizio tramonto', o.tramonto],
+                  ['Neon spenti', o.neonGiu], ['Notte', o.notte]].filter(e => e[1] > m).sort((a, b) => a[1] - b[1]);
+  const [nome, ora] = eventi[0] ?? ['Alba di domani', o.alba + 1440], fra = ora - m;
+  return { nome, ora: hhmm(ora % 1440 || (ora === 1440 ? 1440 : 0)), fra: fra >= 60 ? `tra ${Math.floor(fra / 60)} h ${fra % 60} min` : `tra ${fra} min` };
+}
+
+const giornoIt = t => Date.UTC(t.slice(6), t.slice(3, 5) - 1, t.slice(0, 2)) / 86400000;
+const giornoIso = t => Date.UTC(t.slice(0, 4), t.slice(5, 7) - 1, t.slice(8, 10)) / 86400000;
+const daGiorno = g => new Date(g * 86400000).toISOString().slice(0, 10);
+export const aggiungiGiorni = (iso, n) => daGiorno(giornoIso(iso) + n);
+export const dataBreve = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+
+// "Giorno 12 di 60", "A regime"... con la parte già fatta (0..1); null = non si sa
+export function giornoProgramma(s, i) {
+  if (s.luci?.programma === 5) return { testo: 'Alba e tramonto reali', parte: null };
+  if (manca(s.ora) || !i?.inizio || !i?.fine) return null;
+  const g = giornoIso(s.ora) - giornoIt(i.inizio), tot = giornoIt(i.fine) - giornoIt(i.inizio);
+  return g < 0 ? { testo: `Inizia tra ${-g} giorni`, parte: 0 } : g >= tot ? { testo: 'A regime', parte: 1 }
+                : { testo: `Giorno ${g + 1} di ${tot}`, parte: g / tot };
+}
+
+export const CANALI = ['LED 1', 'LED 2', 'LED 3', 'Neon 1', 'Neon 2'];
+export const TEST = ['', 'Neon 1', 'Neon 2', 'LED 1', 'LED 2', 'LED 3'];
+
+// "AAAA-MM-GG hh:mm:ss" -> "sabato 26 dicembre"
+export const dataTesto = ora => new Date(ora.slice(0, 10) + 'T12:00:00')
+  .toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export function durata(secondi) {
   if (manca(secondi)) return { testo: 'non disponibile', na: true };

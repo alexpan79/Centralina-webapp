@@ -8,7 +8,10 @@ HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.
 | File | Contenuto |
 |---|---|
 | `index.html`, `stile.css` | pagina e grafica |
-| `app.js` | schermate e aggiornamento dell'app |
+| `app.js` | avvio, cambio di pagina, aggiornamento dell'app |
+| `pagine.js`, `impostazioni.js`, `grafici.js` | le sette pagine, come sul display |
+| `pezzi.js` | schede e righe usate da più pagine |
+| `disegni.js` | icone, archi e altri pezzi grafici |
 | `dati.js` | dai campi di `stato` ai testi da mostrare |
 | `collegamento.js` | da dove arrivano i dati (per ora dalla demo) |
 | `demo.js` | dati finti e casi da provare |

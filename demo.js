@@ -27,6 +27,54 @@ function base(ms) {
   };
 }
 
+// Risposte finte ai comandi che leggono (PROTOCOLLO.md, §4.6). Le coordinate non ci sono e non ci saranno mai.
+const giornoFa = (ms, n) => oraItaliana(ms - n * 86400000).slice(0, 10);
+const it = g => g.slice(8) + '/' + g.slice(5, 7) + '/' + g.slice(0, 4);
+function letture(ms, s) {
+  const prog = (nome, da, a, alba, luce_iniz, luce_fin, canali = 31) =>
+    ({ nome, inizio: it(giornoFa(ms, da)), fine: it(giornoFa(ms, a)), alba, luce_iniz, luce_fin, rampa: 30, sovrapp: 5, canali });
+  const programmi = [prog('Riposo di prova', 120, 90, '07:30', '09:00', '09:00'), prog('Preparazione di prova', 90, 40, '07:00', '09:00', '10:00'),
+    prog('Cova di prova', 40, -20, '07:00', '10:00', '15:15', 29), prog('Svezzamento di prova', -20, -60, '07:00', '15:15', '14:00'),
+    prog('Muta di prova', -60, -120, '07:30', '14:00', '10:00')];
+  const { nome, ...uso } = programmi[2];
+  const fatte = s.prom.antipar ? 1 : 2;
+  return {
+    prog_elenco: { in_uso: s.luci.programma ?? -1, programmi, naturale: { crepuscolo: false, anticipo: 0, posticipo: 0, ore_min: '11:00', ore_max: '15:00' } },
+    luci_leggi: { ...uso, gruppo2_uguale: true, nott_attiva: false, nott_livello: 5, led_giorno: 4, led3_max: 100 },
+    clima_leggi: { risc_attivo: true, soglia: 20, margine: 1, soglia_ridotta: 16, risc_fasce: [],
+      vent_attiva: true, fasce: [{ da: '08:00', a: '20:00' }], vent_co2: true, co2_on: 1200, co2_off: 1000, vent_umid: true, umid_on: 58, umid_off: 53,
+      vent_ritardo: 5, vent_min_acceso: 10, vent_min_spento: 5, vent_t_min: 16,
+      all_attivi: true, all_t_min: 15, all_t_max: 27, all_u_min: 35, all_u_max: 60, all_ritardo: 10, all_rientro_t: .5, all_rientro_u: 3,
+      nido_attivi: false, nido_t_min: 33, nido_t_max: 35 },
+    corr_leggi: { amb1_t: { v: 0, p: 0 }, amb1_u: { v: 0, p: 0 }, amb2_t: { v: -.9, p: -.9 }, amb2_u: { v: 6.2, p: 6.2 }, nido_t: { v: 0, p: 0 } },
+    antipar_elenco: { elenco: [{ nome: 'Antiparassitario di prova', data: giornoFa(ms, fatte === 1 ? 15 : 24), dosi: 3, intervallo: 15, fatte,
+                                 mancano: fatte === 1 ? 0 : 6 }] },
+    medic_elenco: { elenco: [{ nome: 'Medicinale di prova', data: giornoFa(ms, 20), dosi: 5, intervallo: 1, fatte: 5, mancano: null }] },
+    errori_elenco: { elenco: s.allarmi.filter(a => a.l !== 'info').slice(0, s.errori.aperti).map((a, i) => ({ id: i + 1,
+      l: a.l === 'allarme' ? 'errore' : 'avviso', x: a.x, q: it(giornoFa(ms, 0)) + ' ' + oraItaliana(ms - 600000).slice(11), n: i + 1 })) },
+    telegram_stato: { fase: 'collegato', avvisi: { clima: true, guasti: true, riavvio: true, programma: true, trattamenti: true, riepilogo: false } },
+  };
+}
+
+// Valori finti di un giorno ("AAAA-MM-GG"), a passi di 5 minuti come la pagina Grafici del display; null = nessun dato
+function storico(giorno) {
+  const adesso = oraItaliana(Date.now()), oggi = adesso.slice(0, 10), seme = Number(giorno.slice(8)) + Number(giorno.slice(5, 7)) * 31;
+  const fine = giorno < oggi ? 288 : giorno > oggi ? 0 : Math.floor((adesso.slice(11, 13) * 60 + Number(adesso.slice(14, 16))) / 5);
+  const g = { t: [], u: [], lux: [], led: [], neon: [] };
+  for (let i = 0; i < 288; i++) {
+    const m = i * 5, ok = i < fine && giorno >= oraItaliana(Date.now() - 30 * 86400000).slice(0, 10);
+    const onda = Math.sin((m - 540) / 1440 * 2 * Math.PI), piccola = Math.sin(i / 5 + seme) * .15 + Math.sin(i / 13 + seme * 3) * .2;
+    const led = Math.round(100 * Math.max(0, m < 720 ? (m < 450 ? (m - 420) / 30 : 0) : m >= 1200 ? (1230 - m) / 30 : 0));
+    const neon = m >= 445 && m < 1205 ? 1 : 0;
+    g.t.push(ok ? 20.8 + seme % 7 * .1 + onda * 1.1 + piccola : null);
+    g.u.push(ok ? 52 - onda * 4 + piccola * 5 : null);
+    g.led.push(ok ? Math.min(100, led) : null);
+    g.neon.push(ok ? neon : null);
+    g.lux.push(ok ? Math.round(Math.min(100, led) * .6 + neon * (345 + piccola * 30)) : null);
+  }
+  return g;
+}
+
 const allarme = (c, l, x) => ({ c, l, x });
 
 function senzaSonda2(s, come) {
@@ -81,10 +129,18 @@ const CASI = {
   }],
   naturale: ['Programma Naturale', s => {
     Object.assign(s.luci, { programma: 5, alba: '07:00', tramonto: '18:00', sole_alba: '07:30', sole_tramonto: '17:30', limitata: 1 });
+    if (s.ora && s.ora.slice(11, 16) >= '17:30') {   // più corto degli altri: dalle 17:30 tramonto, poi notte
+      Object.assign(s.luci, { led3: 0, neon1: false, neon2: false, regime: false });
+      s.lux = 0;
+      if (s.ora.slice(11, 16) < '18:00') { s.luci.led1 = 50; s.lux = 60; }
+    }
   }],
   ripresa: ['Ripresa graduale dopo un riavvio', (s, c, ms) => {
     s.acceso = 45; s.iaq_prec = 0; s.clima.co2_ok = false;
-    Object.assign(s.luci, { led3: 38, neon1: false, neon2: false, ripresa: true, regime: false,
+    // La ripresa si vede solo di giorno: di notte la demo finge che siano le 10 del mattino
+    if (!s.luci.regime) { ms = Date.parse(s.ora.slice(0, 10) + 'T10:15:00+01:00'); s.ora = oraItaliana(ms); }
+    s.lux = 150; s.luci.regime = true;
+    Object.assign(s.luci, { led3: 38, neon1: false, neon2: false, ripresa: true,
       ripresa_fine: oraItaliana(ms + 90000).slice(11, 16) });
   }],
   taratura: ['Qualità dell\'aria in taratura', s => { s.iaq = 88; s.iaq_prec = 1; s.clima.co2_ok = false; }],
@@ -107,6 +163,8 @@ export function avviaDemo(ascolta) {
     const ms = indietro ? scelto - indietro * 1000 : Date.now();
     const c = { rete: 'collegato', online: true, stato: base(ms), ricevuto: ms };
     cambia(c.stato, c, ms);
+    c.letti = letture(ms, c.stato);
+    c.storico = storico;
     ascolta(c);
   }
   manda();
