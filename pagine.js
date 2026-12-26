@@ -2,7 +2,7 @@
 // s = "stato"; letti = risposte dei comandi che leggono, con il loro nome (prog_elenco, luci_leggi...)
 import * as D from './dati.js';
 import { crea, icona, cerchio, pillola, barra, arcoLed, lampada, arcoSole } from './disegni.js';
-import { scheda, testata, riga, nota, NON_QUI } from './pezzi.js';
+import { scheda, testata, riga, nota, attesa, azione, azioni } from './pezzi.js';
 
 // ---------------------------------------------------------------- Dati (i widget del display)
 
@@ -163,6 +163,15 @@ function canale(nome, disegno, quando, stato, colore) {
   return crea('div', 'c dati canale', disegno, crea('div', '', crea('strong', '', nome), crea('small', '', quando), pillola(stato, colore)));
 }
 
+// Ispezione notturna: come il pulsante del display
+function ispezione(s, l) {
+  const accendi = !(l.manuale === 1 || l.manuale === 2), aRegime = accendi && l.manuale !== 3 && l.regime;
+  if (D.manca(s.comandi)) return null;
+  return crea('div', '', azioni(s, azione(accendi ? "Accendi per l'ispezione" : "Spegni l'ispezione", 'luci_manuale', { acceso: accendi },
+      accendi ? 'Ispezione notturna: accendi le luci' : 'Ispezione notturna: spegni le luci', { fermo: aRegime })),
+    aRegime && nota('Luce a regime: ispezione notturna non disponibile'));
+}
+
 const FASI = [['alba', 'Alba', 'arancio'], ['giorno', 'Giorno', 'ambra'], ['tramonto', 'Tramonto', 'arancio'], ['notte', 'Notte', 'blu']];
 
 export function luci(s, letti) {
@@ -196,7 +205,8 @@ export function luci(s, letti) {
       l.programma === 5 && riga('Alba reale', orario(l.sole_alba)),
       l.programma === 5 && riga('Tramonto reale', orario(l.sole_tramonto)),
       l.limitata > 0 && nota(l.limitata === 1 ? 'Luce di oggi portata al minimo di ore impostato' : 'Luce di oggi limitata al massimo di ore impostato'),
-      l.ripresa && riga('Ripresa dopo riavvio', { testo: l.ripresa_fine ? 'fino alle ' + l.ripresa_fine : 'in corso' })),
+      l.ripresa && riga('Ripresa dopo riavvio', { testo: l.ripresa_fine ? 'fino alle ' + l.ripresa_fine : 'in corso' }),
+      ispezione(s, l)),
     crea('div', 'griglia cinque', led(0, l.led1), led(1, l.led2), led(2, l.led3), neon(0, l.neon1), neon(1, l.neon2)),
   ];
 }
@@ -207,13 +217,15 @@ const COLORI = ['blu', 'ambra', 'verde', 'viola', 'arancio', 'ciano'];
 
 export function programmi(s, letti) {
   const e = letti.prog_elenco, inUso = s.luci?.programma;
+  const adesso = D.programma(s.luci, e).testo;
   const una = (n, nome, righe) => crea('div', 'c dati programma' + (n === inUso ? ' uso' : ''),
     crea('span', 'cerchio ' + COLORI[n], String(n + 1)),
     crea('div', '', crea('div', 'nome', crea('strong', '', nome), n === inUso && pillola('In uso', 'verde')),
-      ...righe.map(x => crea('small', '', x))));
+      ...righe.map(x => crea('small', '', x)),
+      n !== inUso && azioni(s, azione('Usa questo', 'prog_usa', { n }, `Programma luci: da ${adesso} a ${nome}`, { secondario: true }))));
   const uso = crea('div', 'c dati uso_ora', cerchio('scudo', 'verde'),
     crea('div', '', crea('small', '', 'Programma in uso'), crea('strong', '', D.programma(s.luci, e).testo)));
-  if (!e) return [uso, nota(letti.assenti ? NON_QUI : 'Programmi non ancora letti dalla centralina.')];
+  if (!e) return [uso, attesa(letti)];
   const nat = e.naturale;
   return [
     uso,
@@ -223,7 +235,7 @@ export function programmi(s, letti) {
       `Alba e tramonto ${p.rampa} min, neon sovrapposti ${p.sovrapp} min`,
       'Canali: ' + (p.canali === 31 ? 'tutti' : D.CANALI.filter((_, k) => p.canali & 1 << k).join(', '))])),
     nat && una(5, 'Naturale', ['Alba e tramonto reali', `Luce da ${nat.ore_min} a ${nat.ore_max} h`]),
-    nota('Per ora i programmi si guardano soltanto: si cambiano dal display o dal sito.'),
+    nota('Nomi, date e orari dei programmi si cambiano solo dal display o dal sito.'),
   ].filter(Boolean);
 }
 
@@ -239,7 +251,8 @@ export function test(s, letti) {
     crea('div', 'c dati larga', testata('attenzione', aperti > 0 ? 'rosso' : 'verde', 'Errori',
         pillola(D.manca(aperti) ? '--' : aperti > 0 ? `${aperti} da chiudere` : 'Nessun errore aperto', aperti > 0 ? 'rosso' : D.manca(aperti) ? 'grigio' : 'verde')),
       ...(elenco ?? []).map(x => crea('div', 'errore ' + (x.l === 'errore' ? 'rosso' : 'arancio'), String(x.x),
-        crea('small', '', x.q + (x.n > 1 ? `, ${x.n} volte` : ''))))),
+        crea('small', '', x.q + (x.n > 1 ? `, ${x.n} volte` : '')),
+        azioni(s, azione('Risolto', 'errori_chiudi', { id: x.id }, 'Errore risolto: ' + x.x, { secondario: true }))))),
     scheda(prova('lampo', 'ambra', 'Test luci', 'I 5 canali accesi uno alla volta per 5 secondi',
         l.test > 0 ? pillola('In corso: ' + D.TEST[l.test], 'viola') : pillola('Fermo', 'grigio')),
       prova('avanti', 'verde', 'Test periodo', 'La giornata di oggi rifatta in 5 minuti',

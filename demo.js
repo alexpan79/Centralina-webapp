@@ -11,7 +11,7 @@ function base(ms) {
   const ora = oraItaliana(ms).slice(11, 16);
   const giorno = ora >= '07:30' && ora < '20:00', vent = ora >= '08:00' && ora < '20:00';
   return {
-    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.4.2', ora: oraItaliana(ms), fonte: 'NTP',
+    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.6.0', ora: oraItaliana(ms), fonte: 'NTP',
     acceso: 275400 + Math.floor(ms / 1000) % 3600,
     t_amb: d1(20.8 + onda * .3), u_amb: d1(52 + onda), amb_da: 'amb1',
     t_amb1: d1(20.8 + onda * .3), u_amb1: d1(52 + onda), t_amb2: d1(21 + onda * .3), u_amb2: d1(51.2 + onda),
@@ -23,7 +23,7 @@ function base(ms) {
     clima: { risc_attivo: true, risc: false, soglia: 20, margine: 1, soglia_ora: 20, vent_attiva: true, vent,
              vent_x: vent ? 'Accesa: fascia 08:00 - 20:00' : 'Spenta', co2_ok: true, ver: 0 },
     corr: { ver: 0 }, allarmi: [], prom: { antipar: 0, medicin: 0, ver: 0 }, errori: { aperti: 0, ver: 0 },
-    chip: { centralina: 48.3, display: 41.5, max: 80 }, rete: { wifi: true },
+    chip: { centralina: 48.3, display: 41.5, max: 80 }, rete: { wifi: true }, comandi: true,
   };
 }
 
@@ -171,5 +171,6 @@ export function avviaDemo(ascolta) {
   const timer = setInterval(manda, 10000), visibile = () => { if (!document.hidden) manda(); };
   document.addEventListener('visibilitychange', visibile);
   const ferma = () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibile); };
-  return { ferma, scegli(id) { caso = id in CASI ? id : 'bene'; scelto = Date.now(); manda(); } };
+  const comando = () => new Promise(f => setTimeout(() => f({ ok: false, msg: 'Nella demo i comandi non fanno niente' }), 800));
+  return { ferma, comando, scegli(id) { caso = id in CASI ? id : 'bene'; scelto = Date.now(); manda(); } };
 }

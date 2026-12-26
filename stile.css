@@ -301,3 +301,16 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
 .secondario { width: 100%; margin-top: 12px; background: var(--incavo); border: 1px solid var(--bordo); color: var(--testo); }
 .modulo .secondario { margin-top: 0; }
 .demo button { flex: none; background: transparent; border: 1px solid #5c4a12; color: var(--ambra); padding: 0 12px; }
+
+/* Comandi */
+.azioni { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.azioni:last-child { margin-bottom: 0; }
+.azione { flex: 1 1 auto; min-width: 72px; padding: 0 12px; }
+.azione.secondaria { background: var(--incavo); border: 1px solid var(--bordo); color: var(--testo); }
+.azione:disabled { background: #334155; color: #94a3b8; }
+.impedimento { max-width: 876px; margin: 0 auto; padding: 8px 14px; border-radius: 12px; font-size: .88em; text-align: center; color: var(--ambra); background: #2b2410; }
+dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--bordo); border-radius: 20px; color: var(--testo);
+         background: linear-gradient(var(--scheda1), var(--scheda2)); }
+dialog::backdrop { background: #000a; }
+dialog h2 { font-size: 1.2em; }
+dialog p { margin: 12px 0 18px; font-size: 1.05em; }

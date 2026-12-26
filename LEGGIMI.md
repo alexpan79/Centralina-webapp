@@ -1,7 +1,8 @@
 # Web app della centralina
 
 App installabile (PWA) per vedere da iPhone e Android lo stato di una centralina per allevamento di uccelli.
-Legge i dati da un server MQTT, con un collegamento cifrato (`wss`). Per ora si guarda soltanto.
+Legge i dati da un server MQTT, con un collegamento cifrato (`wss`). Si possono mandare
+solo i comandi permessi dalla centralina, se lì è acceso "Comandi da remoto".
 C'è anche una demo con dati finti.
 
 HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.

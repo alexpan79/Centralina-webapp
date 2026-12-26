@@ -1,7 +1,7 @@
-// Pagina Impostazioni: stesso menu e stesse sezioni del display. Per ora si guarda soltanto.
+// Pagina Impostazioni: stesso menu e stesse sezioni del display. Da qui si cambia solo quello che la centralina permette.
 import * as D from './dati.js';
 import { crea, icona, pillola } from './disegni.js';
-import { scheda, testata, riga, rigaSiNo, nota, NON_QUI } from './pezzi.js';
+import { scheda, testata, riga, rigaSiNo, nota, attesa, azione, azioni, cambiaClima, NON_QUI } from './pezzi.js';
 
 const tessera = (dove, simbolo, tinta, titolo, spiega) => {
   const a = crea('a', 'tessera ' + tinta, crea('span', 'cerchio', icona(simbolo)),
@@ -11,7 +11,8 @@ const tessera = (dove, simbolo, tinta, titolo, spiega) => {
 };
 
 const gradi = v => D.valore(v, '°C', 1), perc = v => D.valore(v, '%'), minuti = v => D.valore(v, 'min'), ppm = v => D.valore(v, 'ppm');
-const SOLO_VISTA = 'Per ora si guarda soltanto: queste impostazioni si cambiano dal display o dal sito.';
+const SOLO_VISTA = 'Da qui si guardano soltanto: si cambiano dal display o dal sito.';
+const ALTRO = 'Gli altri valori si cambiano dal display o dal sito.';
 
 function menu(s) {
   const daFare = n => D.manca(n) ? '' : n > 0 ? `${n} da fare oggi` : 'Niente da fare oggi';
@@ -50,20 +51,30 @@ function sezioneLuci(s, { luci_leggi: i }) {
     nota('Alba, tramonto e ore di luce si scelgono solo nella pagina Programmi.')];
 }
 
-const conClima = f => (s, { clima_leggi: k }) => k && [scheda(...f(k))];
+const conClima = f => (s, { clima_leggi: k }) => k && [scheda(...f(k, s))];
 
-function trattamenti(comando, nome) {
+// Temperatura del riscaldamento: quattro passi, come su Telegram
+const passi = (s, soglia) => azioni(s, ...[-1, -.5, .5, 1].map(p => {
+  const nuova = Math.round((soglia + p) * 10) / 10;
+  return azione(gradi(nuova).testo, 'clima_cambia', { soglia: nuova }, `Riscaldamento, acceso sotto: da ${gradi(soglia).testo} a ${gradi(nuova).testo}`,
+    { secondario: true });
+}));
+
+function trattamenti(comando, nome, segna) {
   return (s, letti) => {
     const elenco = letti[comando]?.elenco;
     if (!elenco) return null;
     if (!elenco.length) return [nota('Nessun trattamento.')];
-    return elenco.map(t => {
+    return elenco.map((t, i) => {
+      const arg = { i, nome: t.nome, fatte: t.fatte };
       const finito = t.fatte >= t.dosi, g = Math.abs(t.mancano), giorni = `${g} ${g === 1 ? 'giorno' : 'giorni'}`;
       const [stato, colore] = finito ? ['Finito', 'verde'] : D.manca(t.mancano) ? ['--', 'grigio'] : t.mancano === 0 ? ['Da fare oggi', 'arancio']
         : t.mancano < 0 ? ['In ritardo di ' + giorni, 'rosso'] : ['Tra ' + giorni, 'ciano'];
       return scheda(testata(nome, colore, t.nome), pillola(stato, colore),
         riga('Fatte', { testo: `${t.fatte} di ${t.dosi}` }), riga('Una ogni', { testo: `${t.intervallo} ${t.intervallo === 1 ? 'giorno' : 'giorni'}` }),
-        !finito && riga('Prossima', { testo: D.dataBreve(D.aggiungiGiorni(t.data, t.intervallo * t.fatte)) }));
+        !finito && riga('Prossima', { testo: D.dataBreve(D.aggiungiGiorni(t.data, t.intervallo * t.fatte)) }),
+        azioni(s, !finito && azione('Segna fatto', segna + '_fatto', arg, `${t.nome}: segna fatta la dose ${t.fatte + 1} di ${t.dosi}`),
+          t.fatte > 0 && azione("Annulla l'ultima", segna + '_annulla', arg, `${t.nome}: annulla la dose ${t.fatte} di ${t.dosi}`, { secondario: true })));
     });
   };
 }
@@ -89,29 +100,33 @@ function telegram(s, { telegram_stato: t }) {
       nota('Dalle 22:00 alle 7:00 arrivano senza suono, tranne clima e guasti.'))];
 }
 
-// indirizzo: [titolo, pagina "Indietro", contenuto, si guarda soltanto]
+// indirizzo: [titolo, pagina "Indietro", contenuto, frase in fondo (true = si guarda soltanto)]
 const SEZIONI = {
   luci: ['Luci', '', sezioneLuci, true],
   clima: ['Ambientale', '', menuClima],
-  risc: ['Riscaldamento', 'clima', conClima(k => [rigaSiNo('Riscaldamento in funzione', k.risc_attivo), riga('Acceso sotto', gradi(k.soglia)),
+  risc: ['Riscaldamento', 'clima', conClima((k, s) => [rigaSiNo('Riscaldamento in funzione', k.risc_attivo),
+    cambiaClima(s, 'risc_attivo', k.risc_attivo, 'Riscaldamento', 'attivo', 'non attivo'), riga('Acceso sotto', gradi(k.soglia)), passi(s, k.soglia),
     riga('Margine per spegnersi', gradi(k.margine)), riga('Temperatura ridotta', gradi(k.soglia_ridotta)), ...fasce(k.risc_fasce, 'nessuna'),
-    nota('Dentro le fasce vale la temperatura impostata, fuori quella ridotta. Senza fasce vale sempre quella impostata.')]), true],
-  vent: ['Ventola', 'clima', conClima(k => [rigaSiNo('Ventola in funzione', k.vent_attiva), ...fasce(k.fasce, 'nessuna'),
-    nota('È accesa dentro le fasce, uguali ogni giorno, e quando la chiedono CO2 o umidità.')]), true],
+    nota('Dentro le fasce vale la temperatura impostata, fuori quella ridotta. Senza fasce vale sempre quella impostata.')]), ALTRO],
+  vent: ['Ventola', 'clima', conClima((k, s) => [rigaSiNo('Ventola in funzione', k.vent_attiva),
+    cambiaClima(s, 'vent_attiva', k.vent_attiva, 'Ventola', 'attiva', 'non attiva'), ...fasce(k.fasce, 'nessuna'),
+    nota('È accesa dentro le fasce, uguali ogni giorno, e quando la chiedono CO2 o umidità.')]), ALTRO],
   auto: ['CO2 e umidità', 'clima', conClima(k => [rigaSiNo('Comandata dalla CO2', k.vent_co2), riga('CO2: accensione', ppm(k.co2_on)),
     riga('CO2: spegnimento', ppm(k.co2_off)), rigaSiNo("Comandata dall'umidità", k.vent_umid), riga('Umidità: accensione', perc(k.umid_on)),
     riga('Umidità: spegnimento', perc(k.umid_off)), riga('Ritardo accensione', minuti(k.vent_ritardo)), riga('Tempo minimo accesa', minuti(k.vent_min_acceso)),
     riga('Tempo minimo spenta', minuti(k.vent_min_spento)), riga('Minima per ventilare', gradi(k.vent_t_min)),
     nota('Sotto la minima per ventilare CO2 e umidità non accendono la ventola; le fasce valgono sempre.')]), true],
-  all_amb: ['Allarmi ambiente', 'clima', conClima(k => [rigaSiNo('Allarmi ambiente attivi', k.all_attivi), riga('Temperatura minima', gradi(k.all_t_min)),
-    riga('Temperatura massima', gradi(k.all_t_max)), riga('Umidità minima', perc(k.all_u_min)), riga('Umidità massima', perc(k.all_u_max))]), true],
-  all_nido: ['Allarmi nido', 'clima', conClima(k => [rigaSiNo('Allarmi nido attivi', k.nido_attivi), riga('Nido: minima', gradi(k.nido_t_min)),
-    riga('Nido: massima', gradi(k.nido_t_max)), nota('Da accendere solo quando la sonda del nido è montata.')]), true],
+  all_amb: ['Allarmi ambiente', 'clima', conClima((k, s) => [rigaSiNo('Allarmi ambiente attivi', k.all_attivi),
+    cambiaClima(s, 'all_attivi', k.all_attivi, 'Allarmi ambiente', 'accesi', 'spenti'), riga('Temperatura minima', gradi(k.all_t_min)),
+    riga('Temperatura massima', gradi(k.all_t_max)), riga('Umidità minima', perc(k.all_u_min)), riga('Umidità massima', perc(k.all_u_max))]), ALTRO],
+  all_nido: ['Allarmi nido', 'clima', conClima((k, s) => [rigaSiNo('Allarmi nido attivi', k.nido_attivi),
+    cambiaClima(s, 'nido_attivi', k.nido_attivi, 'Allarmi nido', 'accesi', 'spenti'), riga('Nido: minima', gradi(k.nido_t_min)),
+    riga('Nido: massima', gradi(k.nido_t_max)), nota('Da accendere solo quando la sonda del nido è montata.')]), ALTRO],
   all_tempi: ['Ritardo e rientro', 'clima', conClima(k => [riga('Ritardo', minuti(k.all_ritardo)), riga('Rientro temperatura', gradi(k.all_rientro_t)),
     riga('Rientro umidità', perc(k.all_rientro_u)),
     nota("Valgono per gli allarmi ambiente e nido. L'allarme parte dopo il ritardo e si chiude quando il valore rientra di almeno il rientro.")]), true],
-  antipar: ['Antiparassitari', '', trattamenti('antipar_elenco', 'scudo'), true],
-  medicin: ['Medicinali', '', trattamenti('medic_elenco', 'pillole'), true],
+  antipar: ['Antiparassitari', '', trattamenti('antipar_elenco', 'scudo', 'antipar'), 'I trattamenti si aggiungono e si eliminano dal display o dal sito.'],
+  medicin: ['Medicinali', '', trattamenti('medic_elenco', 'pillole', 'medic'), 'I trattamenti si aggiungono e si eliminano dal display o dal sito.'],
   rete: ['Rete Wi-Fi', '', s => [scheda(riga('Wi-Fi della centralina', D.siNo(s.rete?.wifi, 'collegato', 'non collegato')),
     nota('Nome, password e indirizzo della rete non escono mai dalla centralina. La rete si cambia solo dal display o dal sito.'))]],
   copia: ['Copia e ripristino', '', () => [scheda(testata('copia', 'ciano', 'Solo dal display o dal sito'),
@@ -124,10 +139,11 @@ const SEZIONI = {
 export function impostazioni(s, letti, dove) {
   const sez = SEZIONI[dove];
   if (!sez) return menu(s);
-  const [titolo, indietro, contenuto, soloVista] = sez;
+  const [titolo, indietro, contenuto, frase] = sez;
   const a = crea('a', 'indietro', icona('indietro'), 'Indietro');
   a.href = '#impostazioni' + (indietro && '/' + indietro);
   const dentro = dove === 'clima' || dove === 'app' || s ? contenuto(s, letti) : null;
   return [crea('div', 'titolo larga', a, crea('h2', '', titolo)),
-    ...(dentro ?? [nota(letti.assenti ? NON_QUI : 'Impostazioni non ancora lette dalla centralina.')]), soloVista && dentro && nota(SOLO_VISTA)].filter(Boolean);
+    ...(dentro ?? [dove === 'sonde' || dove === 'telegram' ? nota(NON_QUI) : attesa(letti)]),
+    frase && dentro && nota(frase === true || D.manca(s?.comandi) ? SOLO_VISTA : frase)].filter(Boolean);
 }

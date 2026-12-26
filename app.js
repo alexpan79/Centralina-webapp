@@ -6,7 +6,7 @@ import { dati, ambiente, luci, programmi, test } from './pagine.js';
 import { impostazioni } from './impostazioni.js';
 import { grafici, cambiaGiorno } from './grafici.js';
 
-const VERSIONE = '0.3.0';   // uguale a quella di sw.js: si cambiano insieme
+const VERSIONE = '0.4.0';   // uguale a quella di sw.js: si cambiano insieme
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- aggiornamento della pagina
@@ -21,7 +21,16 @@ const CONSIGLI = {
   'Nessun dato': "Controlla il codice e che sulla centralina sia acceso l'invio alla web app.",
 };
 
+// Pulsanti dei comandi: attivi solo se la centralina è collegata, i dati sono freschi e i comandi da remoto sono accesi
+function pulsanti() {
+  const perche = D.impedimento(ultimo), tutti = [...document.querySelectorAll('[data-comando]')];
+  tutti.forEach(b => { b.disabled = !!perche || !!b.dataset.fermo; });
+  $('impedimento').textContent = perche;
+  $('impedimento').hidden = !perche || !tutti.length;
+}
+
 function intestazione() {
+  pulsanti();
   if (!ultimo) {
     $('collegamento').textContent = 'Da collegare';
     $('aggiornato').textContent = 'Nessun dato';
@@ -55,6 +64,7 @@ function disegna() {
   const s = ultimo?.stato, letti = ultimo?.letti ?? {};
   if (pagina === 'impostazioni') trasforma($('sezione'), impostazioni(s, letti, dove));
   else trasforma($(pagina), s ? PAGINE[pagina](s, letti, ultimo) : []);
+  pulsanti();
 }
 
 function vai() {
@@ -79,6 +89,43 @@ document.addEventListener('click', e => {
   cambiaGiorno(Number(b.dataset.giorno), ultimo.stato.ora.slice(0, 10));
   disegna();
 });
+
+// ---------------------------------------------------------------- comandi
+
+// Prima si mostra che cosa cambia, poi si manda. Il valore nuovo nelle pagine arriva solo dalla centralina.
+const finestra = $('conferma');
+let daMandare = null, chiusura = 0;
+function scriviFinestra(titolo, testo, fase) {
+  $('conferma_titolo').textContent = titolo;
+  $('conferma_testo').textContent = testo;
+  $('conferma_si').hidden = fase !== 'chiedi';
+  $('conferma_no').hidden = fase === 'invio';
+  $('conferma_no').textContent = fase === 'chiedi' ? 'Annulla' : 'Chiudi';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-comando]');
+  if (!b || b.disabled || finestra.open) return;
+  clearTimeout(chiusura);
+  daMandare = { nome: b.dataset.comando, arg: JSON.parse(b.dataset.arg), cosa: b.dataset.cosa };
+  scriviFinestra('Confermi?', daMandare.cosa, 'chiedi');
+  finestra.showModal();
+});
+$('conferma_si').addEventListener('click', async () => {
+  if (!daMandare) return;
+  const { nome, arg, cosa } = daMandare, perche = D.impedimento(ultimo);
+  daMandare = null;
+  if (perche) { scriviFinestra('Non mandato', perche, 'fine'); return; }
+  scriviFinestra('Invio in corso', cosa, 'invio');
+  const r = await C.comanda(nome, arg);
+  if (r.ok) {
+    scriviFinestra('Fatto', cosa, 'fine');
+    chiusura = setTimeout(() => finestra.close(), 2500);
+  } else if (r.persa) scriviFinestra('Nessuna conferma', 'Controlla lo stato prima di riprovare: il comando può essere stato eseguito.', 'fine');
+  else scriviFinestra('Non eseguito', r.msg || 'La centralina ha rifiutato il comando', 'fine');
+});
+$('conferma_no').addEventListener('click', () => finestra.close());
+finestra.addEventListener('cancel', e => { if ($('conferma_no').hidden) e.preventDefault(); });   // non durante l'invio
+finestra.addEventListener('close', () => clearTimeout(chiusura));
 
 // Che cosa si vede in Web app e in alto: dipende da dove arrivano i dati
 function pannelli() {

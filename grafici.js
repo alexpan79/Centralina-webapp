@@ -54,7 +54,7 @@ function disegno(v, colore, ampiaMin, daZero, g) {
 const voce = (classe, nome) => crea('span', 'voce ' + classe, nome);
 
 export function grafici(s, letti, c) {
-  if (letti.assenti) return [nota('I grafici usano i dati della microSD, che via Internet non arrivano: si vedono sul display.')];
+  if (!c.storico) return [nota('I grafici usano i dati della microSD, che via Internet non arrivano: si vedono sul display.')];
   if (D.manca(s.ora) && !giorno) return [crea('p', 'nota larga', "Ora non disponibile: manca il giorno da mostrare.")];
   const oggi = D.manca(s.ora) ? giorno : s.ora.slice(0, 10), scelto = giorno ?? oggi;
   const g = c.storico?.(scelto);

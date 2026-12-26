@@ -63,7 +63,7 @@ export const MANUALE = ['Spenta', 'Alba veloce', 'Accesa', 'Tramonto veloce'];
 
 // Nome del programma in uso; l = "luci" di stato, e = risposta di prog_elenco
 export function programma(l, e) {
-  if (l?.programma_nome) return { testo: String(l.programma_nome) };
+  if (l?.programma_nome && l.programma !== 5) return { testo: String(l.programma_nome) };
   const n = l?.programma;
   if (n === undefined) return { testo: 'non disponibile', na: true };
   return { testo: n === null ? 'Personalizzato (modificato a mano)' : n === 5 ? 'Naturale (alba e tramonto reali)'
@@ -155,6 +155,15 @@ export const quando = (s, ricevuto) => manca(s.ts) ? ricevuto : s.ts * 1000;
 export function eta(s, ricevuto, adesso = Date.now()) {
   if (quando(s, ricevuto) === null) return Infinity;
   return Math.max(0, adesso - ricevuto, adesso - quando(s, ricevuto)) / 1000;
+}
+
+// Perché adesso non si può comandare ("" = si può)
+export function impedimento(c, adesso = Date.now()) {
+  if (!c?.stato) return 'Telefono non collegato';
+  const sit = situazione(c, adesso);
+  if (sit.vecchi) return sit.testo;
+  if (c.letti?.assenti) return c.letti.assenti;
+  return c.stato.comandi ? '' : 'Comandi da remoto spenti: si accendono dal display o dal sito, in Impostazioni, Web app';
 }
 
 // Com'è messo il collegamento. c = { rete: 'collegato'|'assente'|'attesa'|'rifiutato', online: true|false|null, stato, ricevuto,

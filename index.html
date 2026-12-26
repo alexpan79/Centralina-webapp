@@ -39,6 +39,17 @@
   <button type="button" id="aggiorna">Aggiorna</button>
 </div>
 
+<p id="impedimento" class="impedimento" role="status" hidden></p>
+
+<dialog id="conferma" aria-labelledby="conferma_titolo">
+  <h2 id="conferma_titolo"></h2>
+  <p id="conferma_testo" role="status"></p>
+  <div class="azioni">
+    <button type="button" id="conferma_no" class="azione secondaria">Annulla</button>
+    <button type="button" id="conferma_si" class="azione">Conferma</button>
+  </div>
+</dialog>
+
 <main>
   <noscript>Per usare questa pagina serve JavaScript.</noscript>
   <section id="dati" class="pagina" aria-label="Dati"></section>

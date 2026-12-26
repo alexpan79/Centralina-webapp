@@ -1,9 +1,11 @@
 // Da dove arrivano i dati: dal server MQTT (PROTOCOLLO.md, §11), oppure dalla demo.
 // ascolta(c) riceve { rete, online, stato, ricevuto, letti, ... }: vedi "situazione" in dati.js.
-// Per ora si legge soltanto: l'app non manda niente alla centralina.
+// I comandi permessi li decide la centralina: qui si mandano e si aspetta la sua risposta.
 import { avviaDemo, elencoCasi } from './demo.js';
 
 const RICORDO = 'centralina-webapp-accesso', DEMO = 'centralina-webapp-demo';
+const RISPOSTA_S = 10;                   // senza risposta dopo questo tempo il comando è "senza conferma"
+const RILEGGI_S = 30;                    // letture non riuscite: ogni quanto riprovare
 const ATTESA_MIN = 2, ATTESA_MAX = 60;   // secondi fra un tentativo e l'altro, raddoppiando
 
 export { elencoCasi };
@@ -30,21 +32,30 @@ export function controlla(a) {
 
 // ---------------------------------------------------------------- server MQTT
 
+// Comandi che leggono, e la parte di "stato" con il contatore "ver" che dice quando rileggere
+const LETTURE = { luci_leggi: 'luci', prog_elenco: 'luci', clima_leggi: 'clima', antipar_elenco: 'prom', medic_elenco: 'prom',
+                  errori_elenco: 'errori' };
+const SENZA_PERMESSO = "Il server non lascia leggere questi dati: controlla i permessi dell'utente del telefono (risposta e comando).";
+const FIRMWARE_VECCHIO = 'La centralina ha una versione che non risponde alla web app: questi dati si vedono sul display o sul sito.';
+
 function casuale() {
   return [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function avviaServer(a, ascolta) {
-  // letti.assenti: impostazioni ed elenchi non si possono ancora chiedere alla centralina
+  // letti: risposte dei comandi che leggono; letti.assenti = perché non si possono chiedere
   const c = { rete: 'attesa', online: null, stato: null, ricevuto: null, collegatoDa: null, vietato: false, riprendo: false,
-              letti: { assenti: true } };
+              letti: {} };
   const radice = `centralina/${a.codice}/`, nome = 'webapp-' + casuale();   // un nome diverso per ogni telefono
   let client = null, giro = 0, timer = 0, attesa = ATTESA_MIN, nascostaDa = 0;
+  let numero = 0, risposte = false;   // risposte = il server fa ricevere le risposte della centralina
+  const inAttesa = new Map();         // comandi mandati: id -> funzione che riceve la risposta
   const manda = () => ascolta(c);
 
   function chiudi() {
     clearTimeout(timer);
     giro++;               // gli avvisi del collegamento di prima non contano più
+    risposte = false;
     client?.end(true);
     client = null;
   }
@@ -85,6 +96,14 @@ function avviaServer(a, ascolta) {
         c.vietato = true;
         manda();
       });
+      client.subscribe(radice + 'risposta', { qos: 1 }, (errore, dati) => {
+        if (mio !== giro) return;
+        risposte = !errore && !dati?.some(d => d.qos > 2);
+        c.letti.assenti = risposte ? '' : SENZA_PERMESSO;
+        chiesti = {};       // collegamento nuovo: si rilegge tutto
+        leggi(mio);
+        manda();
+      });
     });
     client.on('message', (argomento, dati, pacchetto) => {
       if (mio !== giro) return;
@@ -98,6 +117,13 @@ function avviaServer(a, ascolta) {
         c.ricevuto = pacchetto.retain && typeof s.ts !== 'number' ? null : Date.now();
         c.riprendo = false;
       }
+      if (argomento === radice + 'risposta') {
+        let r;
+        try { r = JSON.parse(dati.toString()); } catch { return; }
+        if (r?.t === 'risposta' && r.da === nome) inAttesa.get(r.id)?.(r);
+        return;
+      }
+      leggi(mio);
       manda();
     });
     client.on('error', e => {
@@ -107,6 +133,46 @@ function avviaServer(a, ascolta) {
       manda();
     });
     client.on('close', () => riprova(mio));
+  }
+
+  // Manda un comando e aspetta la risposta. "persa" = nessuna conferma: può essere stato eseguito oppure no.
+  // Non si rimanda mai da solo.
+  function comando(quale, arg) {
+    return new Promise(fatto => {
+      if (!client || c.rete !== 'collegato' || !risposte) {
+        fatto({ ok: false, msg: risposte ? 'Telefono non collegato al server: comando non mandato' : c.letti.assenti || 'Telefono non collegato' });
+        return;
+      }
+      const id = ++numero;
+      const fine = r => { clearTimeout(scade); inAttesa.delete(id); fatto(r); };
+      const scade = setTimeout(() => fine({ ok: false, persa: true }), RISPOSTA_S * 1000);
+      inAttesa.set(id, fine);
+      client.publish(radice + 'comando', JSON.stringify({ v: 1, t: 'comando', da: nome, id, ts: Math.floor(Date.now() / 1000),
+        nome: quale, arg }), { qos: 1, retain: false });
+    });
+  }
+
+  // Rilegge impostazioni ed elenchi quando cambiano i contatori "ver" di stato, come fa il display. Una lettura alla volta.
+  let chiesti = {}, occupato = 0, acceso = 0, avvii = 0;
+  async function leggi(mio) {
+    const s = c.stato;
+    if (!s || !risposte || c.online !== true || occupato === mio) return;
+    c.letti.assenti = s.comandi === undefined ? FIRMWARE_VECCHIO : '';
+    if (c.letti.assenti) return;
+    if (s.acceso < acceso) avvii++;     // la centralina è ripartita: i contatori ricominciano da 0
+    acceso = s.acceso ?? 0;
+    occupato = mio;
+    for (const [quale, parte] of Object.entries(LETTURE)) {
+      const segno = `${avvii} ${c.stato[parte]?.ver} ${parte === 'prom' ? c.stato.ora?.slice(0, 10) : ''}`, prima = chiesti[quale];
+      if (prima?.segno === segno && (prima.ok || Date.now() - prima.quando < RILEGGI_S * 1000)) continue;
+      const r = await comando(quale, {});
+      if (mio !== giro) return;
+      chiesti[quale] = { segno, ok: r.ok, quando: Date.now() };
+      if (r.ok) c.letti[quale] = r.dati;
+      c.letti.problema = r.ok ? '' : r.msg ?? 'La centralina non risponde alle richieste. Riprovo da sola.';
+      manda();
+    }
+    occupato = 0;
   }
 
   // Tornando in primo piano il collegamento può essere morto senza avvisare (soprattutto su iPhone): si rifà
@@ -126,16 +192,16 @@ function avviaServer(a, ascolta) {
   document.addEventListener('visibilitychange', visibile);
   addEventListener('online', riparti);
   apri();
-  return () => {
+  return { comando, ferma() {
     chiudi();
     document.removeEventListener('visibilitychange', visibile);
     removeEventListener('online', riparti);
-  };
+  } };
 }
 
 // ---------------------------------------------------------------- scelta
 
-let ascolta = null, ferma = null, demo = null;
+let ascolta = null, attivo = null, demo = null;   // attivo = server o demo: { ferma, comando }
 let inDemo = false;   // deciso prima che arrivi il primo dato: la scritta DATI FINTI deve esserci subito
 
 // 'demo', 'server' oppure 'nessuno' (ancora da collegare)
@@ -145,14 +211,13 @@ export function modo() {
 export const nomeServer = () => accesso?.server ?? '';
 
 function avvia() {
-  ferma?.();
-  ferma = demo = null;
+  attivo?.ferma();
+  attivo = demo = null;
   inDemo = !!sessionStorage.getItem(DEMO);
   if (inDemo) {
-    demo = avviaDemo(c => ascolta(c));
-    ferma = demo.ferma;
+    attivo = demo = avviaDemo(c => ascolta(c));
   } else if (accesso) {
-    ferma = avviaServer(accesso, c => ascolta(c));
+    attivo = avviaServer(accesso, c => ascolta(c));
   } else {
     ascolta(null);
   }
@@ -185,4 +250,5 @@ export function mostraDemo(si) {
   if (si) sessionStorage.setItem(DEMO, '1'); else sessionStorage.removeItem(DEMO);
   avvia();
 }
+export const comanda = (nome, arg) => attivo?.comando(nome, arg) ?? Promise.resolve({ ok: false, msg: 'Telefono non collegato' });
 export const scegliCaso = id => demo?.scegli(id);
