@@ -1,5 +1,5 @@
 // Service worker: tiene sul telefono SOLO i file dell'app, mai i dati della centralina.
-const VERSIONE = '0.4.0';   // uguale a quella di app.js: si cambiano insieme a ogni pubblicazione
+const VERSIONE = '0.4.1';   // uguale a quella di app.js: si cambiano insieme a ogni pubblicazione
 const NOME = 'centralina-webapp-';
 const FILE = ['./', 'index.html', 'stile.css', 'app.js', 'dati.js', 'demo.js', 'disegni.js', 'pezzi.js', 'pagine.js', 'impostazioni.js', 'grafici.js', 'collegamento.js', 'mqtt.esm.js', 'manifest.webmanifest',
               'icone/icona-192.png', 'icone/icona-512.png', 'icone/icona-maschera-512.png', 'icone/apple-touch-icon.png'];

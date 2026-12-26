@@ -6,7 +6,7 @@ import { dati, ambiente, luci, programmi, test } from './pagine.js';
 import { impostazioni } from './impostazioni.js';
 import { grafici, cambiaGiorno } from './grafici.js';
 
-const VERSIONE = '0.4.0';   // uguale a quella di sw.js: si cambiano insieme
+const VERSIONE = '0.4.1';   // uguale a quella di sw.js: si cambiano insieme
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- aggiornamento della pagina
@@ -23,7 +23,7 @@ const CONSIGLI = {
 
 // Pulsanti dei comandi: attivi solo se la centralina è collegata, i dati sono freschi e i comandi da remoto sono accesi
 function pulsanti() {
-  const perche = D.impedimento(ultimo), tutti = [...document.querySelectorAll('[data-comando]')];
+  const perche = D.impedimento(ultimo), tutti = [...document.querySelectorAll('.pagina:not([hidden]) [data-comando]')];
   tutti.forEach(b => { b.disabled = !!perche || !!b.dataset.fermo; });
   $('impedimento').textContent = perche;
   $('impedimento').hidden = !perche || !tutti.length;
@@ -102,10 +102,34 @@ function scriviFinestra(titolo, testo, fase) {
   $('conferma_no').hidden = fase === 'invio';
   $('conferma_no').textContent = fase === 'chiedi' ? 'Annulla' : 'Chiudi';
 }
+// Temperatura scritta nella casella, "" se non è valida
+function temperatura() {
+  const t = $('scelta_soglia').value.trim().replace(',', '.');
+  return /^\d{1,2}(\.\d)?$/.test(t) && t >= 10 && t <= 20 ? Number(t) : '';
+}
+document.addEventListener('click', e => {
+  const passo = e.target.closest('[data-passo]');
+  if (!passo) return;
+  const t = Number($('scelta_soglia').value.replace(',', '.')) || 10;
+  $('scelta_soglia').value = Math.min(20, Math.max(10, t + Number(passo.dataset.passo))).toFixed(1).replace('.', ',');
+});
+
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-comando]');
   if (!b || b.disabled || finestra.open) return;
   clearTimeout(chiusura);
+  if (b.dataset.scelta) {
+    const t = temperatura(), gradi = x => Number(x).toFixed(1).replace('.', ',') + ' °C', { adesso, ridotta } = b.dataset;
+    if (t === '') {
+      daMandare = null;
+      scriviFinestra('Temperatura non valida', 'Scrivi un valore da 10,0 a 20,0, con un solo decimale.', 'fine');
+      finestra.showModal();
+      return;
+    }
+    b.dataset.arg = JSON.stringify({ soglia: t });
+    b.dataset.cosa = `Riscaldamento, acceso sotto: da ${gradi(adesso)} a ${gradi(t)}`
+      + (ridotta !== '' && t < ridotta ? `. Scende anche la temperatura ridotta, da ${gradi(ridotta)} a ${gradi(t)}` : '');
+  }
   daMandare = { nome: b.dataset.comando, arg: JSON.parse(b.dataset.arg), cosa: b.dataset.cosa };
   scriviFinestra('Confermi?', daMandare.cosa, 'chiedi');
   finestra.showModal();

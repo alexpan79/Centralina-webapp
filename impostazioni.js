@@ -53,12 +53,29 @@ function sezioneLuci(s, { luci_leggi: i }) {
 
 const conClima = f => (s, { clima_leggi: k }) => k && [scheda(...f(k, s))];
 
-// Temperatura del riscaldamento: quattro passi, come su Telegram
-const passi = (s, soglia) => azioni(s, ...[-1, -.5, .5, 1].map(p => {
-  const nuova = Math.round((soglia + p) * 10) / 10;
-  return azione(gradi(nuova).testo, 'clima_cambia', { soglia: nuova }, `Riscaldamento, acceso sotto: da ${gradi(soglia).testo} a ${gradi(nuova).testo}`,
-    { secondario: true });
-}));
+// Temperatura del riscaldamento: una casella libera, con - e + per ritoccarla. I limiti sono gli stessi della centralina.
+// Il valore scritto lo legge app.js quando si preme Imposta.
+function sceglieTemperatura(s, k) {
+  if (D.manca(s.comandi)) return null;
+  const casella = crea('input', 'temperatura');
+  casella.id = 'scelta_soglia';
+  casella.setAttribute('inputmode', 'decimal');
+  casella.setAttribute('autocomplete', 'off');
+  casella.setAttribute('maxlength', '5');
+  casella.setAttribute('aria-label', 'Nuova temperatura in gradi');
+  casella.setAttribute('value', Math.min(20, Math.max(10, k.soglia)).toFixed(1).replace('.', ','));
+  const passo = (segno, valore, nome) => {
+    const b = crea('button', 'azione secondaria passo', segno);
+    b.type = 'button';
+    b.dataset.passo = valore;
+    b.setAttribute('aria-label', nome);
+    return b;
+  };
+  const imposta = azione('Imposta', 'clima_cambia', {}, '');
+  Object.assign(imposta.dataset, { scelta: 'soglia', adesso: k.soglia, ridotta: k.risc_fasce?.length ? k.soglia_ridotta : '' });
+  return crea('div', '', crea('div', 'azioni', passo('−', -.5, 'Mezzo grado in meno'), casella, passo('+', .5, 'Mezzo grado in più'), imposta),
+    nota('Da 10,0 a 20,0 °C'));
+}
 
 function trattamenti(comando, nome, segna) {
   return (s, letti) => {
@@ -105,7 +122,7 @@ const SEZIONI = {
   luci: ['Luci', '', sezioneLuci, true],
   clima: ['Ambientale', '', menuClima],
   risc: ['Riscaldamento', 'clima', conClima((k, s) => [rigaSiNo('Riscaldamento in funzione', k.risc_attivo),
-    cambiaClima(s, 'risc_attivo', k.risc_attivo, 'Riscaldamento', 'attivo', 'non attivo'), riga('Acceso sotto', gradi(k.soglia)), passi(s, k.soglia),
+    cambiaClima(s, 'risc_attivo', k.risc_attivo, 'Riscaldamento', 'attivo', 'non attivo'), riga('Acceso sotto', gradi(k.soglia)), sceglieTemperatura(s, k),
     riga('Margine per spegnersi', gradi(k.margine)), riga('Temperatura ridotta', gradi(k.soglia_ridotta)), ...fasce(k.risc_fasce, 'nessuna'),
     nota('Dentro le fasce vale la temperatura impostata, fuori quella ridotta. Senza fasce vale sempre quella impostata.')]), ALTRO],
   vent: ['Ventola', 'clima', conClima((k, s) => [rigaSiNo('Ventola in funzione', k.vent_attiva),
