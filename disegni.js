@@ -16,6 +16,7 @@ export function svg(tag, attributi, ...dentro) {
 
 const TRACCE = {
   termometro: 'M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0zM12 9v8',
+  spegni: 'M12 3v9M6.3 6.8a8 8 0 1011.4 0',
   goccia: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z',
   nido: 'M3 12h18a9 8 0 01-18 0zM8 12a2.5 3.5 0 015 0M12.5 12a2.5 3.5 0 015 0',
   sole: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5',
@@ -51,13 +52,6 @@ export const icona = nome => svg('svg', { viewBox: '0 0 24 24', class: 'icona', 
 // Icona dentro un cerchio dello stesso colore, tenue, come sul display
 export const cerchio = (nome, colore) => crea('span', 'cerchio ' + colore, icona(nome));
 export const pillola = (testo, colore) => crea('span', 'pillola ' + colore, testo);
-
-// Barra sottile sotto un valore, da min a max
-export function barra(v, min, max, colore) {
-  const piena = crea('i');
-  piena.style.width = Math.max(0, Math.min(100, (v - min) / (max - min) * 100)) + '%';
-  return crea('span', 'barra ' + colore, piena);
-}
 
 // Arco di un LED, 270 gradi, con la percentuale al centro
 export function arcoLed(v, scritta) {

@@ -104,16 +104,6 @@ export function orari(s, i) {
   return { alba, giorno, tramonto, notte, neonSu: giorno - i.sovrapp, neonGiu: tramonto + i.sovrapp, luce: notte - alba };
 }
 
-export function prossimoEvento(s, i) {
-  const o = orari(s, i);
-  if (!o || manca(s.ora)) return null;
-  const m = minuti(s.ora.slice(11));
-  const eventi = [['Inizio alba', o.alba], ['Neon accesi', o.neonSu], ['Fine alba', o.giorno], ['Inizio tramonto', o.tramonto],
-                  ['Neon spenti', o.neonGiu], ['Notte', o.notte]].filter(e => e[1] !== null && e[1] > m).sort((a, b) => a[1] - b[1]);
-  const [nome, ora] = eventi[0] ?? ['Alba di domani', o.alba + 1440], fra = ora - m;
-  return { nome, ora: hhmm(ora % 1440 || (ora === 1440 ? 1440 : 0)), fra: fra >= 60 ? `tra ${Math.floor(fra / 60)} h ${fra % 60} min` : `tra ${fra} min` };
-}
-
 const giornoIt = t => Date.UTC(t.slice(6), t.slice(3, 5) - 1, t.slice(0, 2)) / 86400000;
 const giornoIso = t => Date.UTC(t.slice(0, 4), t.slice(5, 7) - 1, t.slice(8, 10)) / 86400000;
 const daGiorno = g => new Date(g * 86400000).toISOString().slice(0, 10);

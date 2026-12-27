@@ -1,11 +1,11 @@
 // Le pagine Dati, Ambiente, Luci, Programmi e Test, come sul display.
 // s = "stato"; letti = risposte dei comandi che leggono, con il loro nome (prog_elenco, luci_leggi...)
 import * as D from './dati.js';
-import { crea, icona, cerchio, pillola, barra, arcoLed, lampada, arcoSole } from './disegni.js';
+import { crea, icona, cerchio, pillola, arcoLed, lampada, arcoSole } from './disegni.js';
 import { scheda, testata, riga, nota, attesa, azione, azioni } from './pezzi.js';
 import { modifica } from './modulo.js';
 
-// ---------------------------------------------------------------- Dati (i widget del display)
+// ---------------------------------------------------------------- Dati (schermata unica, come sul display)
 
 const NOMI_FASE = { alba: ['Alba', 'sole'], giorno: ['Giorno', 'sole'], tramonto: ['Tramonto', 'sole'], notte: ['Notte', 'luna'] };
 
@@ -13,7 +13,7 @@ function cielo(s) {
   const g = D.giornata(s), l = s.luci ?? {};
   const speciale = D.comandaAltro(l);   // test, ispezione, emergenza, ripresa
   const [nome, simbolo] = NOMI_FASE[g.fase] ?? ['Orari non disponibili', 'attenzione'];
-  return crea('div', 'c dati cielo_box ' + (g.fase ?? 'senza'),
+  return crea('div', 'c dati cielo_box ' + (g.fase ?? 'senza'), crea('div', 'sole',
     arcoSole(g.parte),
     crea('div', 'centro',
       crea('div', 'orologio', D.manca(s.ora) ? '--:--' : s.ora.slice(11, 16)),
@@ -21,7 +21,19 @@ function cielo(s) {
       crea('span', 'fase', icona(simbolo), speciale ?? nome)),
     crea('div', 'orari',
       crea('span', '', crea('small', '', 'Inizio alba'), l.alba ?? '--:--'),
-      crea('span', '', crea('small', '', 'Fine tramonto'), l.tramonto ?? '--:--')));
+      crea('span', '', crea('small', '', 'Fine tramonto'), l.tramonto ?? '--:--'))),
+    crea('div', 'ambiente',
+      misura('termometro', 'arancio', 'Temperatura', s.t_amb, '°C', s, 'T_'),
+      misura('goccia', 'ciano', 'Umidità', s.u_amb, '%', s, 'U_'),
+      s.amb_da === 'amb2' && crea('p', 'riserva', 'sonda 2 (BME680): la sonda 1 non va'),
+      pulsanteIspezione(s, l)));
+}
+
+// Temperatura o umidità dell'ambiente, accanto al sole
+function misura(simbolo, colore, nome, v, unita, s, allarme) {
+  return crea('div', 'mis', cerchio(simbolo, colore), crea('div', '', crea('small', '', nome),
+    D.manca(v) ? crea('div', 'numero na', D.valore(null, '', 0, D.percheAmbiente(s)).testo)
+               : crea('div', 'numero' + (D.haAllarme(s, allarme) ? ' fuori' : ''), D.numero(v, 1), crea('small', '', unita))));
 }
 
 function avvisi(s) {
@@ -32,37 +44,6 @@ function avvisi(s) {
       crea('div', '', crea('small', '', nome), String(x.x ?? x.c)));
   });
   return a.length ? crea('div', 'avvisi dati', ...a) : null;
-}
-
-// Riquadro di una misura: icona, numero grande, unità e barra. m = { nome, icona, colore, v, unita, dec, min, max, perche, fuori, nota }
-function misura(m) {
-  const na = D.manca(m.v) || m.nascondi;
-  return crea('div', 'c dati misura' + (m.grande ? ' grande' : ''),
-    testata(m.icona, m.colore, m.nome),
-    na ? crea('div', 'numero na', m.nascondi ?? D.valore(null, '', 0, m.perche).testo)
-       : crea('div', 'numero' + (m.fuori ? ' fuori' : ''), D.numero(m.v, m.dec ?? 0), crea('small', '', m.unita)),
-    m.nota && crea('div', 'nota ' + (m.coloreNota ?? ''), m.nota),
-    barra(na ? m.min : m.v, m.min, m.max, m.fuori ? 'rosso' : m.colore));
-}
-
-function misureAria(s) {
-  const comune = { perche: D.percheSensore(s, 'amb2') || 'in attesa del primo valore',
-                   nascondi: !D.manca(s.iaq) && !(s.iaq_prec >= 1) ? 'in taratura' : undefined };
-  const inTaratura = s.iaq_prec === 1 ? 'in taratura' : '';
-  const g = D.giudizio(s.iaq);
-  const mostra = !D.manca(s.iaq) && !comune.nascondi;
-  return [
-    misura({ ...comune, nome: 'CO2 stimata', icona: 'aria', colore: 'verde', v: s.co2_eq, unita: 'ppm', min: 400, max: 2000,
-             nota: mostra && inTaratura }),
-    misura({ ...comune, nome: 'Aria', icona: 'aria', colore: mostra ? g.colore : 'verde', v: s.iaq, unita: 'IAQ', min: 0, max: 350,
-             nota: mostra && g.nome + (inTaratura ? ', in taratura' : ''), coloreNota: g?.colore })];
-}
-
-function canali(l) {
-  const led = [l.led1, l.led2, l.led3].map((v, i) =>
-    crea('div', '', arcoLed(v, D.manca(v) ? '--' : D.numero(v) + '%'), 'LED ' + (i + 1)));
-  const neon = [l.neon1, l.neon2].map((v, i) => crea('div', '', crea('span', 'quadrante', lampada(v)), 'Neon ' + (i + 1)));
-  return crea('div', 'canali', ...led, ...neon);
 }
 
 const statoRiscaldamento = c => D.manca(c.risc_attivo) ? ['--', 'grigio'] : !c.risc_attivo ? ['Non attivo', 'grigio']
@@ -83,39 +64,7 @@ function accessori(c) {
       pillola(...statoVentola(c)))];
 }
 
-function programmaInUso(s, letti) {
-  const g = D.giornoProgramma(s, letti.luci_leggi), o = D.orari(s, letti.luci_leggi);
-  return scheda(testata('libro', 'verde', 'Programma luci'),
-    crea('div', 'grosso', D.programma(s.luci, letti.prog_elenco).testo),
-    crea('div', 'nota', [g?.testo, o && `luce oggi ${D.hhmm(o.luce)} h`].filter(Boolean).join(', ') || 'Orari non disponibili'),
-    g && g.parte !== null && barra(g.parte, 0, 1, 'verde'));
-}
-
-function prossimo(s, letti) {
-  const e = D.prossimoEvento(s, letti.luci_leggi);
-  return scheda(testata('avanti', 'rosa', 'Prossimo evento'),
-    crea('div', 'grosso', e ? e.nome : 'Orari non disponibili'),
-    e && crea('div', 'evento', e.ora, crea('small', '', e.fra)));
-}
-
-export function dati(s, letti) {
-  const perche = D.percheAmbiente(s), l = s.luci ?? {};
-  return [cielo(s), avvisi(s),
-    crea('div', 'griglia',
-      misura({ grande: true, nome: 'Temperatura', icona: 'termometro', colore: 'arancio', v: s.t_amb, unita: '°C', dec: 1, min: 0, max: 40,
-               perche, fuori: D.haAllarme(s, 'T_') }),
-      misura({ grande: true, nome: 'Umidità', icona: 'goccia', colore: 'ciano', v: s.u_amb, unita: '%', dec: 1, min: 0, max: 100,
-               perche, fuori: D.haAllarme(s, 'U_') }),
-      s.amb_da === 'amb2' && crea('p', 'riserva dati', 'sonda 2 (BME680): la sonda 1 non va'),
-      misura({ nome: 'Nido', icona: 'nido', colore: 'viola', v: s.t_nido, unita: '°C', dec: 1, min: 0, max: 40,
-               perche: D.percheSensore(s, 'nido'), fuori: D.haAllarme(s, 'NIDO_T_') }),
-      misura({ nome: 'Luce', icona: 'sole', colore: 'ambra', v: s.lux, unita: 'lux', min: 0, max: 1000, perche: D.percheSensore(s, 'luce') }),
-      ...misureAria(s)),
-    scheda(testata('lampo', 'ambra', 'Luci', pillola(D.testo(D.comandaAltro(l) ?? D.MODI[l.modo] ?? l.modo).testo,
-      D.comandaAltro(l) ? 'viola' : 'verde')), canali(l)),
-    scheda(testata('fiamma', 'rosso', 'Clima'), ...accessori(s.clima ?? {})),
-    programmaInUso(s, letti), prossimo(s, letti)].filter(Boolean);
-}
+export const dati = s => [cielo(s), avvisi(s)].filter(Boolean);
 
 // ---------------------------------------------------------------- Ambiente
 
@@ -165,12 +114,25 @@ function canale(nome, disegno, quando, stato, colore) {
 }
 
 // Ispezione notturna: come il pulsante del display
-function ispezione(s, l) {
+function comandoIspezione(l, scritte) {
   const accendi = !(l.manuale === 1 || l.manuale === 2), aRegime = accendi && l.manuale !== 3 && l.regime;
+  return { accendi, aRegime, pulsante: azione(accendi ? scritte[0] : scritte[1], 'luci_manuale', { acceso: accendi },
+    accendi ? 'Ispezione notturna: accendi le luci' : 'Ispezione notturna: spegni le luci', { fermo: aRegime }) };
+}
+function ispezione(s, l) {
   if (D.manca(s.comandi)) return null;
-  return crea('div', '', azioni(s, azione(accendi ? "Accendi per l'ispezione" : "Spegni l'ispezione", 'luci_manuale', { acceso: accendi },
-      accendi ? 'Ispezione notturna: accendi le luci' : 'Ispezione notturna: spegni le luci', { fermo: aRegime })),
-    aRegime && nota('Luce a regime: ispezione notturna non disponibile'));
+  const { aRegime, pulsante } = comandoIspezione(l, ["Accendi per l'ispezione", "Spegni l'ispezione"]);
+  return crea('div', '', azioni(s, pulsante), aRegime && nota('Luce a regime: ispezione notturna non disponibile'));
+}
+// Lo stesso nella pagina Dati: icona, nome e che cosa fa
+function pulsanteIspezione(s, l) {
+  if (D.manca(s.comandi)) return null;
+  const { accendi, aRegime, pulsante } = comandoIspezione(l, ['', '']);
+  pulsante.classList.add('mis', 'ispeziona');
+  if (!accendi) pulsante.classList.add('accesa');
+  pulsante.replaceChildren(cerchio('spegni'),
+    crea('span', '', crea('strong', '', 'Ispezione'), crea('small', '', aRegime ? 'Non ora' : accendi ? 'Accendi' : 'Spegni')));
+  return pulsante;
 }
 
 const FASI = [['alba', 'Alba', 'arancio'], ['giorno', 'Giorno', 'ambra'], ['tramonto', 'Tramonto', 'arancio'], ['notte', 'Notte', 'blu']];

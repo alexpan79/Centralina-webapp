@@ -80,7 +80,8 @@ h2 { flex: 1; min-width: 0; font-size: 1em; font-weight: 600; }
 .via { stroke: #ffffff38; stroke-dasharray: 1 9; }
 .fatta { stroke: #fde68a; }
 .astro { fill: #fef3c7; } .alone { fill: #fde68a55; }
-.centro { position: absolute; left: 0; right: 0; top: 66px; }
+.sole { position: relative; }
+.centro { position: absolute; left: 0; right: 0; top: 48px; }
 .orologio { font-size: 3.7em; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .data { font-size: .95em; }
 .fase { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 14px; border-radius: 16px;
@@ -89,6 +90,21 @@ h2 { flex: 1; min-width: 0; font-size: 1em; font-weight: 600; }
 .orari { display: flex; justify-content: space-between; max-width: 380px; margin: 6px auto 0; font-weight: 700; font-size: 1.15em;
          font-variant-numeric: tabular-nums; }
 .orari small { display: block; font-size: .7em; font-weight: 400; }
+/* Accanto al sole: temperatura, umidità e pulsante Ispezione */
+.ambiente { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; text-align: left; }
+.mis { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; border-radius: 16px; background: #0b112066; }
+.mis > :last-child { min-width: 0; }
+.mis small { display: block; font-size: .85em; color: #cbd5e1; }
+.mis .numero { margin-top: 0; font-size: 1.75em; white-space: nowrap; }
+.mis .numero small { display: inline; font-size: .5em; }
+.mis .numero.na { font-size: .95em; white-space: normal; color: #cbd5e1; }
+.mis .numero.fuori { color: #fca5a5; }
+.azione.ispeziona { grid-column: 1 / -1; justify-content: center; min-height: 64px; font-size: 1em; text-align: left; color: #fff; background: #4f46e5; border: 1px solid #818cf8; }
+.azione.ispeziona .cerchio { --c: #fff; }
+.azione.ispeziona.accesa { background: #78350f; } .azione.ispeziona.accesa .cerchio { --c: var(--ambra); }
+.azione.ispeziona.accesa small { color: var(--ambra); }
+.azione.ispeziona strong { display: block; font-weight: 700; }
+.azione.ispeziona:disabled { background: #1e293b; color: #cbd5e1; } .azione.ispeziona:disabled .cerchio { --c: var(--grigio); }
 
 /* Allarmi */
 .avvisi { display: grid; gap: 8px; }
@@ -101,28 +117,13 @@ h2 { flex: 1; min-width: 0; font-size: 1em; font-weight: 600; }
 .a.allarme .cerchio { color: #fff; background: #ffffff2b; }
 
 /* Misure */
-.misura .testata { gap: 8px; }
-.misura .cerchio { width: 34px; height: 34px; }
-.misura h2 { font-size: clamp(.68rem, calc(6vw - 8px), 1rem); }
-.misura { display: flex; flex-direction: column; align-self: stretch; }
 .numero { margin-top: 10px; font-size: 1.9em; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
-.grande .numero { font-size: 2.7em; letter-spacing: -.02em; }
 .numero small { margin-left: 5px; font-size: .42em; font-weight: 500; letter-spacing: 0; color: var(--grigio); }
-.misura .numero { white-space: nowrap; }
-.misura .numero.na { font-size: 1em; font-weight: 500; line-height: 1.35; letter-spacing: 0; white-space: normal; color: var(--grigio); }
 .numero.fuori, .r > .fuori { color: var(--rosso); }
-.misura .nota { color: var(--c, var(--grigio)); }
 .nota { margin-top: 4px; font-size: .88em; color: var(--grigio); }
 .riserva { grid-column: 1 / -1; font-size: .9em; color: var(--ambra); text-align: center; }
-.barra { display: block; height: 7px; margin-top: auto; border-radius: 4px; background: var(--incavo); overflow: hidden; }
-.barra i { display: block; height: 100%; border-radius: 4px; background: var(--c); transition: width .8s; }
-.numero + .barra, .nota + .barra { margin-top: auto; }
-.misura .numero, .misura .nota { padding-bottom: 6px; }
-.misura .numero:has(+ .nota) { padding-bottom: 0; }
 
 /* Canali delle luci: arco per i LED, lampada per i neon */
-.canali { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 12px; text-align: center;
-          font-size: .82em; color: var(--grigio); }
 .quadrante { position: relative; display: grid; place-items: center; aspect-ratio: 1; width: 100%; max-width: 76px; margin: 0 auto 4px; }
 .arco { width: 100%; height: 100%; fill: none; stroke-width: 8; stroke-linecap: round; }
 .fondo { stroke: var(--incavo); }
@@ -171,11 +172,6 @@ li { margin: 6px 0; }
 #guida h2 { margin-bottom: 10px; }
 .versione { text-align: center; color: var(--grigio); font-size: .85em; }
 
-/* Dati: programma e prossimo evento */
-.grosso { margin-top: 12px; font-size: 1.2em; font-weight: 700; }
-.grosso ~ .barra { margin-top: 12px; }
-.evento { margin-top: 2px; font-size: 1.9em; font-weight: 700; color: #f472b6; font-variant-numeric: tabular-nums; }
-.evento small { margin-left: 10px; font-size: .5em; font-weight: 400; color: var(--grigio); }
 
 /* Ambiente */
 .due { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -266,19 +262,22 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
 .nascosta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 @media (min-width: 560px) { .lungo { display: inline; } .corto { display: none; } }
-@media (min-width: 700px) { .griglia { grid-template-columns: repeat(4, minmax(0, 1fr)); } .griglia .grande { grid-column: span 2; }
+@media (min-width: 700px) { .griglia { grid-template-columns: repeat(4, minmax(0, 1fr)); }
                             .griglia.cinque { grid-template-columns: repeat(5, minmax(0, 1fr)); } .griglia.cinque > * { grid-column: auto; } }
-/* Tablet e telefono in orizzontale: cielo a sinistra, misure a destra, avvisi sopra */
-@media (min-width: 800px) and (orientation: landscape) {
-  header, main { max-width: 1200px; }
-  #dati { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #dati > .avvisi { order: -1; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
-  #dati > .cielo_box { grid-column: 1; display: flex; flex-direction: column; justify-content: center; }
-  .cielo_box .orari { width: 100%; }
-  .cielo_box .centro { top: 50%; transform: translateY(-58%); }
-  #dati > .griglia { grid-column: 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #dati > .griglia .grande { grid-column: auto; }
+/* Tablet e telefono in orizzontale: sole a sinistra, riquadri a destra come sul display, avvisi sopra */
+@media (min-width: 600px) and (orientation: landscape), (min-width: 700px) {
+  #dati > .avvisi { order: -1; }
+  .cielo_box { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(200px, 1fr); gap: 22px; align-items: center; padding: 18px; }
+  .ambiente { grid-template-columns: 1fr; margin-top: 0; }
+  .azione.ispeziona { justify-content: flex-start; }
 }
+/* Tablet: sole e riquadri più grandi */
+@media (min-width: 700px) and (min-height: 600px) {
+  .cielo_box { font-size: 1.3em; }
+  .cielo { max-width: 440px; } .orari { max-width: 480px; } .sole .centro { top: 64px; }
+  .mis { padding: 18px; }
+}
+@media (min-width: 800px) and (orientation: landscape) { header, main { max-width: 1200px; } }
 @media (min-width: 1100px) and (orientation: landscape) { #ambiente { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 /* Schermo basso (telefono girato): barre più sottili */
 @media (max-height: 480px) {
@@ -287,7 +286,6 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
   nav { padding-top: 2px; padding-bottom: calc(2px + env(safe-area-inset-bottom)); }
   nav a { min-height: 46px; flex-direction: row; gap: 8px; }
 }
-@media (max-width: 345px) { .grande .numero { font-size: 2.1em; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 /* Dati per collegarsi al server */
 .modulo { display: grid; gap: 12px; margin-top: 12px; }
