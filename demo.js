@@ -11,7 +11,7 @@ function base(ms) {
   const ora = oraItaliana(ms).slice(11, 16);
   const giorno = ora >= '07:30' && ora < '20:00', vent = ora >= '08:00' && ora < '20:00';
   return {
-    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.7.0', ora: oraItaliana(ms), fonte: 'NTP',
+    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.8.0', ora: oraItaliana(ms), fonte: 'NTP',
     acceso: 275400 + Math.floor(ms / 1000) % 3600,
     t_amb: d1(20.8 + onda * .3), u_amb: d1(52 + onda), amb_da: 'amb1',
     t_amb1: d1(20.8 + onda * .3), u_amb1: d1(52 + onda), t_amb2: d1(21 + onda * .3), u_amb2: d1(51.2 + onda),
@@ -60,7 +60,7 @@ function letture(ms, s) {
 function storico(giorno) {
   const adesso = oraItaliana(Date.now()), oggi = adesso.slice(0, 10), seme = Number(giorno.slice(8)) + Number(giorno.slice(5, 7)) * 31;
   const fine = giorno < oggi ? 288 : giorno > oggi ? 0 : Math.floor((adesso.slice(11, 13) * 60 + Number(adesso.slice(14, 16))) / 5);
-  const g = { t: [], u: [], lux: [], led: [], neon: [] };
+  const g = { letto: 1, t: [], u: [], lux: [], led: [], neon: [] };
   for (let i = 0; i < 288; i++) {
     const m = i * 5, ok = i < fine && giorno >= oraItaliana(Date.now() - 30 * 86400000).slice(0, 10);
     const onda = Math.sin((m - 540) / 1440 * 2 * Math.PI), piccola = Math.sin(i / 5 + seme) * .15 + Math.sin(i / 13 + seme * 3) * .2;

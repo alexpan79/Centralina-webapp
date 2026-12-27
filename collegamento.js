@@ -2,6 +2,7 @@
 // ascolta(c) riceve { rete, online, stato, ricevuto, letti, ... }: vedi "situazione" in dati.js.
 // I comandi permessi li decide la centralina: qui si mandano e si aspetta la sua risposta.
 import { avviaDemo, elencoCasi } from './demo.js';
+import { creaStorico } from './storico.js';
 
 const RICORDO = 'centralina-webapp-accesso', DEMO = 'centralina-webapp-demo';
 const RISPOSTA_S = 10;                   // senza risposta dopo questo tempo il comando è "senza conferma"
@@ -140,7 +141,7 @@ function avviaServer(a, ascolta) {
   function comando(quale, arg) {
     return new Promise(fatto => {
       if (!client || c.rete !== 'collegato' || !risposte) {
-        fatto({ ok: false, msg: risposte ? 'Telefono non collegato al server: comando non mandato' : c.letti.assenti || 'Telefono non collegato' });
+        fatto({ ok: false, nonMandato: true, msg: risposte ? 'Telefono non collegato al server: comando non mandato' : c.letti.assenti || 'Telefono non collegato' });
         return;
       }
       const id = ++numero;
@@ -191,8 +192,11 @@ function avviaServer(a, ascolta) {
   }
   document.addEventListener('visibilitychange', visibile);
   addEventListener('online', riparti);
+  const storico = creaStorico(comando, manda);
+  c.storico = storico.chiedi;
   apri();
   return { comando, ferma() {
+    storico.ferma();
     chiudi();
     document.removeEventListener('visibilitychange', visibile);
     removeEventListener('online', riparti);

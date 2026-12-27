@@ -19,9 +19,9 @@ function passoScala(ampiezza) {
   for (let m = .1; ; m *= 10) for (const b of [1, 2, 5]) if (b * m * 4 >= ampiezza - 1e-9) return b * m;
 }
 
-function disegno(v, colore, ampiaMin, daZero, g) {
+function disegno(v, colore, ampiaMin, daZero, g, vuoto) {
   const veri = v.filter(n => !D.manca(n));
-  if (!veri.length) return crea('p', 'vuoto', 'Nessun dato registrato in questo giorno');
+  if (!veri.length) return crea('p', 'vuoto', vuoto);
   let min = daZero ? 0 : Math.min(...veri), max = Math.max(...veri);
   if (max - min < ampiaMin) { if (!daZero) min -= (ampiaMin - (max - min)) / 2; max = min + ampiaMin; }
   const passo = passoScala(max - min), giu = Math.floor(min / passo + 1e-9) * passo, righe = Math.ceil((max - giu) / passo - 1e-9);
@@ -54,29 +54,30 @@ function disegno(v, colore, ampiaMin, daZero, g) {
 const voce = (classe, nome) => crea('span', 'voce ' + classe, nome);
 
 export function grafici(s, letti, c) {
-  if (!c.storico) return [nota('I grafici usano i dati della microSD, che via Internet non arrivano: si vedono sul display.')];
   if (D.manca(s.ora) && !giorno) return [crea('p', 'nota larga', "Ora non disponibile: manca il giorno da mostrare.")];
   const oggi = D.manca(s.ora) ? giorno : s.ora.slice(0, 10), scelto = giorno ?? oggi;
-  const g = c.storico?.(scelto);
+  const g = c.storico(scelto);
+  const vuoto = g.avviso ? 'Dati non disponibili' : g.letto ? 'Nessun dato registrato in questo giorno' : 'Lettura in corso…';
   const tasto = (passo, nome, fermo) => {
     const b = crea('button', 'tondo' + (passo > 0 ? ' gira180' : ''), icona('indietro'));
     b.type = 'button'; b.dataset.giorno = passo; b.setAttribute('aria-label', nome); b.disabled = fermo;
     return b;
   };
   const estremi = (v, unita, dec, soloMax) => {
-    const veri = (v ?? []).filter(n => !D.manca(n));
+    const veri = v.filter(n => !D.manca(n));
     if (!veri.length) return '';
     return (soloMax ? '' : `min ${D.numero(Math.min(...veri), dec)}  `) + `max ${D.numero(Math.max(...veri), dec)} ${unita}`;
   };
   const uno = (titolo, v, unita, dec, colore, ampia, luci) => scheda(
     crea('div', 'testa_grafico', titolo, crea('small', '', estremi(v, unita, dec, !!luci))),
-    v ? disegno(v, colore, ampia, !!luci, luci && g) : crea('p', 'vuoto', 'Dati non disponibili'));
+    disegno(v, colore, ampia, !!luci, luci && g, vuoto));
   return [
     crea('div', 'c scegli_giorno larga', tasto(-1, 'Giorno prima', false),
       crea('div', '', crea('strong', '', scelto === oggi ? 'Oggi' : D.dataTesto(scelto)), crea('small', '', D.dataBreve(scelto))),
       tasto(1, 'Giorno dopo', scelto >= oggi)),
-    uno(crea('strong', '', 'Temperatura (SHT41)'), g?.t, '°C', 1, 'arancio', 2),
-    uno(crea('strong', '', 'Umidità (SHT41)'), g?.u, '%', 1, 'ciano', 10),
-    uno(crea('span', 'legenda', voce('v_lux', 'Lux (BH1750)'), voce('v_led', 'LED 1'), voce('v_neon', 'Neon 1')), g?.lux, 'lx', 0, 'blu', 10, true),
+    crea('p', 'nota larga stato_lettura' + (g.avviso ? ' arancio' : ''), g.avviso || g.lettura || ' '),
+    uno(crea('strong', '', 'Temperatura (SHT41)'), g.t, '°C', 1, 'arancio', 2),
+    uno(crea('strong', '', 'Umidità (SHT41)'), g.u, '%', 1, 'ciano', 10),
+    uno(crea('span', 'legenda', voce('v_lux', 'Lux (BH1750)'), voce('v_led', 'LED 1'), voce('v_neon', 'Neon 1')), g.lux, 'lx', 0, 'blu', 10, true),
   ];
 }

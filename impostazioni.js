@@ -104,7 +104,7 @@ function trattamenti(comando, nome, segna) {
         !finito && riga('Prossima', { testo: D.dataBreve(D.aggiungiGiorni(t.data, t.intervallo * t.fatte)) }),
         azioni(s, !finito && azione('Segna fatto', segna + '_fatto', arg, `${t.nome}: segna fatta la dose ${t.fatte + 1} di ${t.dosi}`),
           t.fatte > 0 && azione("Annulla l'ultima", segna + '_annulla', arg, `${t.nome}: annulla la dose ${t.fatte} di ${t.dosi}`, { secondario: true }),
-          azione('Elimina', segna + '_elimina', arg, `${t.nome}: elimina il trattamento, con ${t.fatte} dosi fatte su ${t.dosi}. Non si può annullare.`, { secondario: true })));
+          azione('Elimina', segna + '_elimina', arg, `Vuoi eliminare "${t.nome}" dall'elenco?\nDosi già fatte: ${t.fatte} di ${t.dosi}.\nUna volta eliminato non si può recuperare.`, { secondario: true })));
     }), aggiungi].filter(Boolean);
   };
 }
