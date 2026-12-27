@@ -11,7 +11,7 @@ function base(ms) {
   const ora = oraItaliana(ms).slice(11, 16);
   const giorno = ora >= '07:30' && ora < '20:00', vent = ora >= '08:00' && ora < '20:00';
   return {
-    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.8.0', ora: oraItaliana(ms), fonte: 'NTP',
+    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.9.0', ora: oraItaliana(ms), fonte: 'NTP',
     acceso: 275400 + Math.floor(ms / 1000) % 3600,
     t_amb: d1(20.8 + onda * .3), u_amb: d1(52 + onda), amb_da: 'amb1',
     t_amb1: d1(20.8 + onda * .3), u_amb1: d1(52 + onda), t_amb2: d1(21 + onda * .3), u_amb2: d1(51.2 + onda),
@@ -46,7 +46,8 @@ function letture(ms, s) {
       vent_ritardo: 5, vent_min_acceso: 10, vent_min_spento: 5, vent_t_min: 16,
       all_attivi: true, all_t_min: 15, all_t_max: 27, all_u_min: 35, all_u_max: 60, all_ritardo: 10, all_rientro_t: .5, all_rientro_u: 3,
       nido_attivi: false, nido_t_min: 33, nido_t_max: 35 },
-    corr_leggi: { amb1_t: { v: 0, p: 0 }, amb1_u: { v: 0, p: 0 }, amb2_t: { v: -.9, p: -.9 }, amb2_u: { v: 6.2, p: 6.2 }, nido_t: { v: 0, p: 0 } },
+    corr_leggi: { amb1_t: { v: 0, p: 0, min: -5, max: 5 }, amb1_u: { v: 0, p: 0, min: -15, max: 15 }, amb2_t: { v: -.9, p: -.9, min: -5, max: 0 },
+                  amb2_u: { v: 6.2, p: 6.2, min: -15, max: 15 }, nido_t: { v: 0, p: 0, min: -5, max: 5 } },
     antipar_elenco: { elenco: [{ nome: 'Antiparassitario di prova', data: giornoFa(ms, fatte === 1 ? 15 : 24), dosi: 3, intervallo: 15, fatte,
                                  mancano: fatte === 1 ? 0 : 6 }] },
     medic_elenco: { elenco: [{ nome: 'Medicinale di prova', data: giornoFa(ms, 20), dosi: 5, intervallo: 1, fatte: 5, mancano: null }] },

@@ -35,7 +35,8 @@ export function controlla(a) {
 
 // Comandi che leggono, e la parte di "stato" con il contatore "ver" che dice quando rileggere
 const LETTURE = { luci_leggi: 'luci', prog_elenco: 'luci', clima_leggi: 'clima', antipar_elenco: 'prom', medic_elenco: 'prom',
-                  errori_elenco: 'errori' };
+                  errori_elenco: 'errori', corr_leggi: 'corr', telegram_stato: null };   // null = senza contatore
+const SENZA_CONTATORE_S = 300;          // ogni quanto si rilegge allora
 const SENZA_PERMESSO = "Il server non lascia leggere questi dati: controlla i permessi dell'utente del telefono (risposta e comando).";
 const FIRMWARE_VECCHIO = 'La centralina ha una versione che non risponde alla web app: questi dati si vedono sul display o sul sito.';
 
@@ -145,7 +146,7 @@ function avviaServer(a, ascolta) {
         return;
       }
       const id = ++numero;
-      const fine = r => { clearTimeout(scade); inAttesa.delete(id); fatto(r); };
+      const fine = r => { clearTimeout(scade); inAttesa.delete(id); if (quale === 'telegram_avvisi') salvati++; fatto(r); };
       const scade = setTimeout(() => fine({ ok: false, persa: true }), RISPOSTA_S * 1000);
       inAttesa.set(id, fine);
       client.publish(radice + 'comando', JSON.stringify({ v: 1, t: 'comando', da: nome, id, ts: Math.floor(Date.now() / 1000),
@@ -154,7 +155,7 @@ function avviaServer(a, ascolta) {
   }
 
   // Rilegge impostazioni ed elenchi quando cambiano i contatori "ver" di stato, come fa il display. Una lettura alla volta.
-  let chiesti = {}, occupato = 0, acceso = 0, avvii = 0;
+  let chiesti = {}, occupato = 0, acceso = 0, avvii = 0, salvati = 0;   // salvati = avvisi di Telegram cambiati: si rileggono
   async function leggi(mio) {
     const s = c.stato;
     if (!s || !risposte || c.online !== true || occupato === mio) return;
@@ -164,7 +165,7 @@ function avviaServer(a, ascolta) {
     acceso = s.acceso ?? 0;
     occupato = mio;
     for (const [quale, parte] of Object.entries(LETTURE)) {
-      const segno = `${avvii} ${c.stato[parte]?.ver} ${parte === 'prom' ? c.stato.ora?.slice(0, 10) : ''}`, prima = chiesti[quale];
+      const segno = !parte ? `${avvii} ${salvati} ${Math.floor(Date.now() / SENZA_CONTATORE_S / 1000)}` : `${avvii} ${c.stato[parte]?.ver} ${parte === 'prom' ? c.stato.ora?.slice(0, 10) : ''}`, prima = chiesti[quale];
       if (prima?.segno === segno && (prima.ok || Date.now() - prima.quando < RILEGGI_S * 1000)) continue;
       const r = await comando(quale, {});
       if (mio !== giro) return;

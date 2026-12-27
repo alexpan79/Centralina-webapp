@@ -1,7 +1,7 @@
 // Pagina Impostazioni: stesso menu e stesse sezioni del display. Da qui si cambia solo quello che la centralina permette.
 import * as D from './dati.js';
 import { crea, icona, pillola } from './disegni.js';
-import { scheda, testata, riga, rigaSiNo, nota, attesa, azione, azioni, cambiaClima, NON_QUI } from './pezzi.js';
+import { scheda, testata, riga, rigaSiNo, nota, attesa, azione, azioni, cambiaClima } from './pezzi.js';
 import { modifica } from './modulo.js';
 
 const tessera = (dove, simbolo, tinta, titolo, spiega) => {
@@ -12,7 +12,6 @@ const tessera = (dove, simbolo, tinta, titolo, spiega) => {
 };
 
 const gradi = v => D.valore(v, '°C', 1), perc = v => D.valore(v, '%'), minuti = v => D.valore(v, 'min'), ppm = v => D.valore(v, 'ppm');
-const SOLO_VISTA = 'Da qui si guardano soltanto: si cambiano dal display o dal sito.';
 
 function menu(s) {
   const daFare = n => D.manca(n) ? '' : n > 0 ? `${n} da fare oggi` : 'Niente da fare oggi';
@@ -113,10 +112,14 @@ function sonde(s, { corr_leggi: k }) {
   const segno = (v, u) => ({ testo: (v > 0 ? '+' : '') + D.numero(v, 1) + ' ' + u });
   const una = (nome, simbolo, colore, id, t, u) => scheda(testata(simbolo, colore, nome),
     riga('Adesso', D.manca(t) ? D.valore(null, '', 0, D.percheSensore(s, id)) : { testo: gradi(t).testo + (D.manca(u) ? '' : `, ${D.numero(u, 1)} %`) }),
-    riga('Correzione temperatura', segno(k[id + '_t'].v, '°C')), k[id + '_u'] && riga('Correzione umidità', segno(k[id + '_u'].v, 'punti')));
+    riga('Correzione temperatura', segno(k[id + '_t'].v, '°C')), k[id + '_u'] && riga('Correzione umidità', segno(k[id + '_u'].v, 'punti')),
+    modifica(s, nome, 'corr_salva', [['_t', 'Correzione temperatura', '°C'], ['_u', 'Correzione umidità', 'punti']].filter(([f]) => k[id + f])
+      .map(([f, come, unita]) => ({ k: id + f, nome: come, tipo: 'numero', min: k[id + f].min, max: k[id + f].max, unita, dec: 1, v: k[id + f].v })),
+    { avviso: 'Valori di partenza: ' + ['_t', '_u'].filter(f => k[id + f]).map(f => segno(k[id + f].p, f === '_t' ? '°C' : 'punti').testo).join(', ')
+        + '. La misura corretta arriva entro un minuto.' }));
   return k && [una('Sonda 1 (SHT41)', 'termometro', 'ciano', 'amb1', s.t_amb1, s.u_amb1),
     una('Sonda 2 (BME680)', 'termometro', 'blu', 'amb2', s.t_amb2, s.u_amb2), una('Nido (DS18B20)', 'nido', 'viola', 'nido', s.t_nido),
-    nota('Numero aggiunto alla misura. "Adesso" è già corretto. Le correzioni si cambiano solo dal display o dal sito.')];
+    nota('Numero aggiunto alla misura. "Adesso" è già corretto.')];
 }
 
 function telegram(s, { telegram_stato: t }) {
@@ -127,10 +130,13 @@ function telegram(s, { telegram_stato: t }) {
     scheda(testata('campana', 'ambra', 'Avvisi da mandare'), rigaSiNo('Allarmi di clima e nido', t.avvisi.clima), rigaSiNo('Guasti', t.avvisi.guasti),
       rigaSiNo('Riavvio della centralina', t.avvisi.riavvio), rigaSiNo('Fine del programma luci', t.avvisi.programma),
       rigaSiNo('Trattamenti di oggi (alle 8:00)', t.avvisi.trattamenti), rigaSiNo('Riepilogo del giorno (alle 20:00)', t.avvisi.riepilogo),
+      modifica(s, 'Avvisi da mandare', 'telegram_avvisi', [['clima', 'Allarmi di clima e nido'], ['guasti', 'Guasti'], ['riavvio', 'Riavvio della centralina'],
+        ['programma', 'Fine del programma luci'], ['trattamenti', 'Trattamenti di oggi (alle 8:00)'], ['riepilogo', 'Riepilogo del giorno (alle 20:00)']]
+        .map(([k, nome]) => ({ k, nome, tipo: 'sino', v: t.avvisi[k] }))),
       nota('Dalle 22:00 alle 7:00 arrivano senza suono, tranne clima e guasti.'))];
 }
 
-// indirizzo: [titolo, pagina "Indietro", contenuto, frase in fondo (true = si guarda soltanto)]
+// indirizzo: [titolo, pagina "Indietro", contenuto]
 const SEZIONI = {
   luci: ['Luci', '', sezioneLuci],
   clima: ['Ambientale', '', menuClima],
@@ -188,8 +194,10 @@ const SEZIONI = {
   medicin: ['Medicinali', '', trattamenti('medic_elenco', 'pillole', 'medic')],
   rete: ['Rete Wi-Fi', '', s => [scheda(riga('Wi-Fi della centralina', D.siNo(s.rete?.wifi, 'collegato', 'non collegato')),
     nota('Nome, password e indirizzo della rete non escono mai dalla centralina. La rete si cambia solo dal display o dal sito.'))]],
-  copia: ['Copia e ripristino', '', () => [scheda(testata('copia', 'ciano', 'Solo dal display o dal sito'),
-    nota('Copie delle impostazioni e ripristino di fabbrica non si fanno mai da lontano, per sicurezza.'))]],
+  copia: ['Copia e ripristino', '', () => [scheda(testata('copia', 'ciano', 'Copia automatica'),
+      nota('A ogni modifica la centralina scrive da sola una copia di tutte le impostazioni sulla microSD del display: non serve farla a mano.')),
+    scheda(testata('scudo', 'verde', 'Solo dal display o dal sito'),
+      nota('Ricaricare una copia e tornare ai valori di fabbrica non si può fare da lontano, per sicurezza.'))]],
   sonde: ['Correzione sonde', '', sonde],
   telegram: ['Telegram', '', telegram],
   app: ['Web app', '', () => []],   // il contenuto è scritto in index.html
@@ -198,11 +206,10 @@ const SEZIONI = {
 export function impostazioni(s, letti, dove) {
   const sez = SEZIONI[dove];
   if (!sez) return menu(s);
-  const [titolo, indietro, contenuto, frase] = sez;
+  const [titolo, indietro, contenuto] = sez;
   const a = crea('a', 'indietro', icona('indietro'), 'Indietro');
   a.href = '#impostazioni' + (indietro && '/' + indietro);
   const dentro = dove === 'clima' || dove === 'app' || s ? contenuto(s, letti) : null;
   return [crea('div', 'titolo larga', a, crea('h2', '', titolo)),
-    ...(dentro ?? [dove === 'sonde' || dove === 'telegram' ? nota(NON_QUI) : attesa(letti)]),
-    frase && dentro && nota(frase === true || D.manca(s?.comandi) ? SOLO_VISTA : frase)].filter(Boolean);
+    ...(dentro ?? [attesa(letti)])].filter(Boolean);
 }

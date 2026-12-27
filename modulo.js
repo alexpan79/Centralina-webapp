@@ -51,11 +51,20 @@ const TIPI = {
   numero(c) {
     const dec = c.dec ?? 0, prima = c.v.toFixed(dec).replace('.', ',');
     const i = casella('text', prima, { inputmode: dec ? 'decimal' : 'numeric', maxlength: 6, autocomplete: 'off' });
+    let dentro = i;
+    if (c.min < 0) {         // la tastiera dei numeri dei telefoni non ha il meno: lo mette un pulsante
+      const segno = crea('button', 'azione secondaria', '+ / −');
+      segno.type = 'button';
+      segno.setAttribute('aria-label', `${c.nome}: cambia segno`);
+      segno.addEventListener('click', () => { i.value = /^\s*[-−]/.test(i.value) ? i.value.replace(/^\s*[-−]\s*/, '') : '-' + i.value.trim(); });
+      dentro = crea('div', 'segno', i, segno);
+      i.setAttribute('aria-label', c.nome);
+    }
     const limiti = `da ${D.numero(c.min, dec)} a ${D.numero(c.max, dec)}${c.unita ? ' ' + c.unita : ''}`;
-    return [etichetta(`${c.nome} (${limiti})`, i), () => {
+    return [c.min < 0 ? crea('div', 'campo', crea('span', '', `${c.nome} (${limiti})`), dentro) : etichetta(`${c.nome} (${limiti})`, i), () => {
       if (i.value === prima) return c.v;   // non toccato: vale quello della centralina
-      const t = i.value.trim().replace(',', '.'), n = Number(t);
-      if (!(dec ? /^\d+(\.\d)?$/ : /^\d+$/).test(t) || n < c.min || n > c.max) throw new Error(`${c.nome}: ${limiti}`);
+      const t = i.value.trim().replace(',', '.').replace('−', '-'), n = Number(t);
+      if (!(dec ? /^-?\d+(\.\d)?$/ : /^-?\d+$/).test(t) || n < c.min || n > c.max) throw new Error(`${c.nome}: ${limiti}`);
       return n;
     }];
   },

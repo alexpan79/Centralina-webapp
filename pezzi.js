@@ -12,8 +12,6 @@ export const rigaSiNo = (nome, v) => crea('div', 'r', crea('span', '', nome),
   D.manca(v) ? crea('span', 'na', 'non disponibile') : pillola(v ? 'Attivo' : 'Spento', v ? 'verde' : 'grigio'));
 export const nota = (testo, colore = '') => crea('p', 'nota larga ' + colore, testo);
 
-// Dati che da Internet non arrivano mai
-export const NON_QUI = 'Questi dati da qui non si possono leggere: si vedono sul display o sul sito della centralina.';
 // Che cosa scrivere finché manca la risposta della centralina
 export const attesa = letti => nota(letti.assenti || letti.problema || 'Lettura dalla centralina in corso...');
 

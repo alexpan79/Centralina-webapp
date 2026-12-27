@@ -264,6 +264,7 @@ export function test(s, letti) {
   const caldo = v => !D.manca(v) && v >= h.max;
   const prova = (simbolo, colore, nome, spiega, stato) => crea('div', 'accessorio', cerchio(simbolo, colore),
     crea('div', '', crea('strong', '', nome), crea('small', '', spiega)), stato);
+  const occupate = l.test > 0 || l.periodo > 0;
   const periodo = ['', 'Alba', 'Giorno', 'Tramonto'];
   return [
     crea('div', 'c dati larga', testata('attenzione', aperti > 0 ? 'rosso' : 'verde', 'Errori',
@@ -273,9 +274,10 @@ export function test(s, letti) {
         azioni(s, azione('Risolto', 'errori_chiudi', { id: x.id }, 'Errore risolto: ' + x.x, { secondario: true }))))),
     scheda(prova('lampo', 'ambra', 'Test luci', 'I 5 canali accesi uno alla volta per 5 secondi',
         l.test > 0 ? pillola('In corso: ' + D.TEST[l.test], 'viola') : pillola('Fermo', 'grigio')),
+      azioni(s, azione('Avvia test luci', 'test_luci', {}, 'Test luci: neon e LED si accendono uno alla volta, 25 secondi in tutto. Poi torna il programma.', { fermo: occupate })),
       prova('avanti', 'verde', 'Test periodo', 'La giornata di oggi rifatta in 5 minuti',
         l.periodo > 0 ? pillola(`${periodo[l.periodo]}, ore ${l.periodo_ora ?? '--:--'}`, 'verde') : pillola('Fermo', 'grigio')),
-      nota('Le prove si avviano solo dal display o dal sito.')),
+      azioni(s, azione('Avvia test periodo', 'test_periodo', {}, 'Test periodo: alba, giorno e tramonto di oggi rifatti in 5 minuti. Poi torna il programma.', { fermo: occupate }))),
     scheda(prova('copia', 'ciano', 'Copia su chiavetta', 'Tutti i file della microSD', pillola('Dal display', 'grigio')),
       prova('telefono', 'viola', 'Test schermo e touch', 'Prove dello schermo del display', pillola('Dal display', 'grigio'))),
     scheda(testata('wifi', 'blu', 'Collegamento'),
