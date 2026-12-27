@@ -316,6 +316,18 @@ nav svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-wi
 @media (min-width: 900px) { .impedimento { margin: 8px auto 0; } }
 dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--bordo); border-radius: 20px; color: var(--testo);
          background: linear-gradient(var(--scheda1), var(--scheda2)); }
+#modulo { max-height: calc(100dvh - 32px); overflow-y: auto; }
+#modulo_campi { margin: 0; }
+#modulo .azioni { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 12px 20px 20px; background: var(--scheda2); }
+.modulo select { width: 100%; min-height: 46px; padding: 0 10px; font: inherit; font-size: 16px; color: var(--testo);
+                 border: 1px solid var(--bordo); border-radius: 12px; background: var(--incavo); }
+.campo { display: grid; gap: 5px; font-size: .9em; color: var(--grigio); }
+.campo > .spunta { font-size: 1.1em; }
+.coppia { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fascia { display: grid; grid-template-columns: 56px 1fr 1fr; gap: 8px; align-items: center; }
+.fascia input[type=time] { min-width: 0; padding: 0 6px; }
+#modulo input { color-scheme: dark; }
+#conferma_testo { white-space: pre-line; overflow-wrap: anywhere; }
 dialog::backdrop { background: #000a; }
 dialog h2 { font-size: 1.2em; }
 dialog p { margin: 12px 0 18px; font-size: 1.05em; }

@@ -2,11 +2,12 @@
 import * as D from './dati.js';
 import { trasforma } from './disegni.js';
 import * as C from './collegamento.js';
+import * as M from './modulo.js';
 import { dati, ambiente, luci, programmi, test } from './pagine.js';
 import { impostazioni } from './impostazioni.js';
 import { grafici, cambiaGiorno } from './grafici.js';
 
-const VERSIONE = '0.4.1';   // uguale a quella di sw.js: si cambiano insieme
+const VERSIONE = '0.5.0';   // uguale a quella di sw.js: si cambiano insieme
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- aggiornamento della pagina
@@ -23,7 +24,7 @@ const CONSIGLI = {
 
 // Pulsanti dei comandi: attivi solo se la centralina è collegata, i dati sono freschi e i comandi da remoto sono accesi
 function pulsanti() {
-  const perche = D.impedimento(ultimo), tutti = [...document.querySelectorAll('.pagina:not([hidden]) [data-comando]')];
+  const perche = D.impedimento(ultimo), tutti = [...document.querySelectorAll('.pagina:not([hidden]) [data-comando], .pagina:not([hidden]) [data-modulo]')];
   tutti.forEach(b => { b.disabled = !!perche || !!b.dataset.fermo; });
   $('impedimento').textContent = perche;
   $('impedimento').hidden = !perche || !tutti.length;
@@ -95,6 +96,12 @@ document.addEventListener('click', e => {
 // Prima si mostra che cosa cambia, poi si manda. Il valore nuovo nelle pagine arriva solo dalla centralina.
 const finestra = $('conferma');
 let daMandare = null, chiusura = 0;
+function chiedi(comando) {
+  clearTimeout(chiusura);
+  daMandare = comando;
+  scriviFinestra('Confermi?', comando.cosa, 'chiedi');
+  finestra.showModal();
+}
 function scriviFinestra(titolo, testo, fase) {
   $('conferma_titolo').textContent = titolo;
   $('conferma_testo').textContent = testo;
@@ -130,10 +137,20 @@ document.addEventListener('click', e => {
     b.dataset.cosa = `Riscaldamento, acceso sotto: da ${gradi(adesso)} a ${gradi(t)}`
       + (ridotta !== '' && t < ridotta ? `. Scende anche la temperatura ridotta, da ${gradi(ridotta)} a ${gradi(t)}` : '');
   }
-  daMandare = { nome: b.dataset.comando, arg: JSON.parse(b.dataset.arg), cosa: b.dataset.cosa };
-  scriviFinestra('Confermi?', daMandare.cosa, 'chiedi');
-  finestra.showModal();
+  chiedi({ nome: b.dataset.comando, arg: JSON.parse(b.dataset.arg), cosa: b.dataset.cosa });
 });
+
+// Moduli: la conferma si apre sopra, e se la centralina rifiuta il modulo resta aperto con i valori scritti
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-modulo]');
+  if (b && !b.disabled && !finestra.open) M.apri(JSON.parse(b.dataset.modulo));
+});
+$('modulo_form').addEventListener('submit', e => {
+  e.preventDefault();
+  const comando = M.leggi();
+  if (comando) chiedi(comando);
+});
+$('modulo_no').addEventListener('click', M.chiudi);
 $('conferma_si').addEventListener('click', async () => {
   if (!daMandare) return;
   const { nome, arg, cosa } = daMandare, perche = D.impedimento(ultimo);
@@ -142,6 +159,7 @@ $('conferma_si').addEventListener('click', async () => {
   scriviFinestra('Invio in corso', cosa, 'invio');
   const r = await C.comanda(nome, arg);
   if (r.ok) {
+    M.chiudi();
     scriviFinestra('Fatto', cosa, 'fine');
     chiusura = setTimeout(() => finestra.close(), 2500);
   } else if (r.persa) scriviFinestra('Nessuna conferma', 'Controlla lo stato prima di riprovare: il comando può essere stato eseguito.', 'fine');

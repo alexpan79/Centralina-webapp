@@ -3,6 +3,7 @@
 import * as D from './dati.js';
 import { crea, icona, cerchio, pillola, barra, arcoLed, lampada, arcoSole } from './disegni.js';
 import { scheda, testata, riga, nota, attesa, azione, azioni } from './pezzi.js';
+import { modifica } from './modulo.js';
 
 // ---------------------------------------------------------------- Dati (i widget del display)
 
@@ -218,11 +219,11 @@ const COLORI = ['blu', 'ambra', 'verde', 'viola', 'arancio', 'ciano'];
 export function programmi(s, letti) {
   const e = letti.prog_elenco, inUso = s.luci?.programma;
   const adesso = D.programma(s.luci, e).testo;
-  const una = (n, nome, righe) => crea('div', 'c dati programma' + (n === inUso ? ' uso' : ''),
+  const una = (n, nome, righe, cambia) => crea('div', 'c dati programma' + (n === inUso ? ' uso' : ''),
     crea('span', 'cerchio ' + COLORI[n], String(n + 1)),
     crea('div', '', crea('div', 'nome', crea('strong', '', nome), n === inUso && pillola('In uso', 'verde')),
       ...righe.map(x => crea('small', '', x)),
-      n !== inUso && azioni(s, azione('Usa questo', 'prog_usa', { n }, `Programma luci: da ${adesso} a ${nome}`, { secondario: true }))));
+      n !== inUso && azioni(s, azione('Usa questo', 'prog_usa', { n }, `Programma luci: da ${adesso} a ${nome}`, { secondario: true })), cambia));
   const uso = crea('div', 'c dati uso_ora', cerchio('scudo', 'verde'),
     crea('div', '', crea('small', '', 'Programma in uso'), crea('strong', '', D.programma(s.luci, e).testo)));
   if (!e) return [uso, attesa(letti)];
@@ -233,9 +234,26 @@ export function programmi(s, letti) {
       p.luce_iniz === p.luce_fin ? `Luce fissa ${p.luce_iniz} h, alba alle ${p.alba}` : `Luce da ${p.luce_iniz} a ${p.luce_fin} h, alba alle ${p.alba}`,
       `Dal ${p.inizio}, regime il ${p.fine}`,
       `Alba e tramonto ${p.rampa} min, neon sovrapposti ${p.sovrapp} min`,
-      'Canali: ' + (p.canali === 31 ? 'tutti' : D.CANALI.filter((_, k) => p.canali & 1 << k).join(', '))])),
-    nat && una(5, 'Naturale', ['Alba e tramonto reali', `Luce da ${nat.ore_min} a ${nat.ore_max} h`]),
-    nota('Nomi, date e orari dei programmi si cambiano solo dal display o dal sito.'),
+      'Canali: ' + (p.canali === 31 ? 'tutti' : D.CANALI.filter((_, k) => p.canali & 1 << k).join(', '))],
+      modifica(s, p.nome, 'prog_cambia', [
+        { k: 'nome', nome: 'Nome', tipo: 'testo', max: 23, v: p.nome },
+        { k: 'inizio', nome: 'Giorno di partenza', tipo: 'data', v: p.inizio },
+        { k: 'fine', nome: 'Giorno di regime (luce finale)', tipo: 'data', v: p.fine },
+        { k: 'alba', nome: "Ora dell'alba", tipo: 'ora', v: p.alba },
+        { k: 'luce_iniz', nome: 'Ore di luce alla partenza', tipo: 'durata', v: p.luce_iniz },
+        { k: 'luce_fin', nome: 'Ore di luce a regime', tipo: 'durata', v: p.luce_fin },
+        { k: 'rampa', nome: 'Durata di alba e tramonto', tipo: 'numero', min: 1, max: 120, unita: 'min', v: p.rampa },
+        { k: 'sovrapp', nome: 'Sovrapposizione LED e neon', tipo: 'numero', min: 5, max: 60, unita: 'min', v: p.sovrapp },
+        { k: 'canali', nome: 'Canali collegati', tipo: 'bit', voci: D.CANALI, v: p.canali }],
+      { fissi: { n }, avviso: n === inUso ? 'È il programma in uso: le luci cambiano subito.' : '' }))),
+    nat && una(5, 'Naturale', ['Alba e tramonto reali', `Luce da ${nat.ore_min} a ${nat.ore_max} h`],
+      modifica(s, 'Naturale', 'prog_naturale', [
+        { k: 'crepuscolo', nome: 'Luce anche durante il crepuscolo civile', tipo: 'sino', v: nat.crepuscolo },
+        { k: 'anticipo', nome: "Anticipo dell'alba", tipo: 'numero', min: 0, max: 180, unita: 'min', v: nat.anticipo },
+        { k: 'posticipo', nome: 'Posticipo del tramonto', tipo: 'numero', min: 0, max: 180, unita: 'min', v: nat.posticipo },
+        { k: 'ore_min', nome: 'Ore di luce minime', tipo: 'durata', v: nat.ore_min },
+        { k: 'ore_max', nome: 'Ore di luce massime', tipo: 'durata', v: nat.ore_max }],
+      { avviso: 'Le coordinate si cambiano solo dal display o dal sito.' })),
   ].filter(Boolean);
 }
 

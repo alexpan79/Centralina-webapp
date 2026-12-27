@@ -41,6 +41,18 @@
 
 <p id="impedimento" class="impedimento" role="status" hidden></p>
 
+<dialog id="modulo" aria-labelledby="modulo_titolo">
+  <h2 id="modulo_titolo"></h2>
+  <form id="modulo_form" class="modulo" novalidate>
+    <div id="modulo_campi" class="modulo"></div>
+    <p id="modulo_errore" class="errore_modulo" role="alert"></p>
+    <div class="azioni">
+      <button type="button" id="modulo_no" class="azione secondaria">Annulla</button>
+      <button type="submit" class="azione">Continua</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="conferma" aria-labelledby="conferma_titolo">
   <h2 id="conferma_titolo"></h2>
   <p id="conferma_testo" role="status"></p>
