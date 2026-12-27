@@ -34,6 +34,11 @@ h1 { font-size: 1.15em; font-weight: 700; }
 body.vecchi .collegamento { --c: var(--ambra); }
 body.problema .collegamento { --c: var(--rosso); }
 
+/* Pulsante della pagina Allevamento: sotto al titolo sui telefoni, accanto sugli schermi larghi */
+.apri_allevamento { flex: none; display: grid; place-items: center; min-height: 44px; padding: 0 16px; border-radius: 12px; font-weight: 600;
+                    text-decoration: none; color: #fff; background: #6d28d9; }
+@media (max-width: 559px) { header { flex-wrap: wrap; } .apri_allevamento { flex-basis: 100%; } }
+
 .demo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px;
         padding: calc(5px + env(safe-area-inset-top)) 14px 5px; margin-top: calc(-1 * env(safe-area-inset-top));
         background: #2b2410; color: var(--ambra); border-block: 1px solid #5c4a12; }

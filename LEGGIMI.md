@@ -19,6 +19,9 @@ HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.
 | `mqtt.esm.js` | libreria MQTT.js 5.18.1, copiata senza modifiche (`LICENZA-MQTT.md`) |
 | `demo.js` | dati finti e casi da provare |
 | `sw.js` | service worker: tiene sul telefono solo i file dell'app |
+| `allevamento.html`, `.css`, `.js` | pagina Allevamento: gabbie, soggetti, coppie |
+| `registro.js` | regole del registro, senza grafica (prove: `node strumenti/prova_registro.mjs`) |
+| `allevamento-demo.js` | dati finti del registro |
 | `strumenti/` | icone e controlli prima di pubblicare (Python) |
 
 ## Provarla sul PC
@@ -32,7 +35,7 @@ Poi aprire `http://localhost:8090`.
 ## Pubblicare una versione nuova
 
 1. Cambiare `VERSIONE` in `app.js` **e** in `sw.js`, uguali.
-2. `python strumenti/controlla.py`
+2. Aggiornare `CHANGELOG.md`, poi `python strumenti/controlla.py`
 3. Commit e push. Chi ha già l'app vede "Aggiornamento disponibile".
 
 Server, utente, password e codice si scrivono nell'app e restano nel browser del telefono.
