@@ -1,11 +1,14 @@
 // Pagina Allevamento: schermate di gabbie, soggetti e coppie. Le regole sono in registro.js.
-// Per ora i dati sono finti e restano solo in memoria.
+// I dati arrivano dal foglio Google (foglio.js), oppure sono finti e restano solo in memoria.
 import * as R from './registro.js';
+import * as F from './foglio.js';
 import { crea, icona, pillola } from './disegni.js';
 import { datiFinti } from './allevamento-demo.js';
 
 const $ = id => document.getElementById(id);
-let dati = datiFinti();
+let dati = null;      // quelli mostrati: del foglio o finti
+let demo = false;
+const puoModificare = () => demo || F.puoScrivere();
 let lato = 'SX', stagione = '';
 const filtri = { testo: '', specie: '', sesso: '', anno: '', stato: 'Presente' };
 
@@ -29,14 +32,21 @@ function pulsante(testo, fai, secondario = false) {
   b.addEventListener('click', fai);
   return b;
 }
+// Pulsante che cambia i dati: spento quando si vede solo una copia
+function modifica(...a) {
+  const b = pulsante(...a);
+  b.dataset.modifica = '1';
+  return b;
+}
 const SESSI = { M: 'Maschio', F: 'Femmina', '?': 'Da stabilire' };
+const sesso = s => SESSI[s.sesso] ?? 'Sesso da correggere';
 const STATI = { libera: ['Libera', 'grigio'], coppia: ['Coppia', 'viola'], singoli: ['Singoli', 'blu'] };
 const pillolaStato = p => pillola(...STATI[R.statoPosto(dati, p)]);
 
 // ---------------------------------------------------------------- finestra: campi, poi riepilogo, poi conferma
 
 // campi: { k, nome, tipo: 'testo' | 'data' | 'scelta', v, voci: [[valore, scritta]], max, consigli }
-let aperta = null;   // { campi: [campo, casella], operazione, argomenti, esito, dopo }
+let aperta = null;   // { campi: [campo, casella], operazione, argomenti, dopo, esito, scritti, richiesta, salvando, incerta }
 function campo(c) {
   let i;
   if (c.tipo === 'scelta') {
@@ -62,47 +72,95 @@ function apri(nome, operazione, campi, argomenti = a => a, dopo = null) {
   aperta = { campi: fatti, operazione, argomenti, esito: null, dopo };
   $('modulo_titolo').textContent = nome;
   $('modulo_campi').replaceChildren(...fatti.map(f => f[2]));
-  fase(false);
+  fase('campi');
   $('modulo').showModal();
   $('modulo').scrollTop = 0;
 }
-function fase(riepilogo) {
-  $('modulo_errore').textContent = '';
-  $('modulo_campi').hidden = riepilogo;
-  $('riepilogo').hidden = !riepilogo;
-  $('modulo_no').textContent = riepilogo ? 'Indietro' : 'Annulla';
-  $('modulo_si').textContent = riepilogo ? 'Conferma' : 'Continua';
+// quale: 'campi', 'riepilogo', 'invio' (si aspetta il foglio), 'riprova' (nessuna conferma dal foglio)
+function fase(quale, errore = '') {
+  const invio = quale === 'invio';
+  $('modulo_errore').textContent = errore;
+  $('modulo_campi').hidden = quale !== 'campi';
+  $('riepilogo').hidden = quale === 'campi';
+  $('modulo_no').disabled = $('modulo_si').disabled = invio;
+  $('modulo_no').textContent = { campi: 'Annulla', riprova: 'Chiudi' }[quale] ?? 'Indietro';
+  $('modulo_si').textContent = { campi: 'Continua', riepilogo: 'Conferma', invio: 'Salvataggio in corso...', riprova: 'Riprova' }[quale];
+}
+function chiudi() {
+  const x = aperta;
+  aperta = null;
+  if ($('modulo').open) $('modulo').close();
+  if (x?.incerta && !x.salvando) aggiorna();   // non si sa se è salvato: si guarda nel foglio
+}
+function concludi(x, scritta) {
+  if (aperta === x) {
+    chiudi();
+    const dove = x.dopo?.(dati);
+    if (dove && location.hash !== dove) history.replaceState(null, '', dove);
+    vai();
+  } else disegna();
+  $('esito').textContent = scritta + x.esito.cosa[0];
+}
+async function conferma(x) {
+  if (demo) {
+    dati = x.esito.dati;
+    return concludi(x, 'Fatto: ');
+  }
+  x.richiesta ??= F.richiesta(x.operazione, x.scritti, x.esito);   // "Riprova" manda la stessa, con lo stesso codice
+  x.salvando = true;
+  fase('invio');
+  const r = await F.salva(x.richiesta);
+  dati = F.stato.dati;
+  if (r.ok) {
+    x.salvando = x.incerta = false;
+    return concludi(x, 'Salvato nel foglio: ');
+  }
+  if (aperta !== x) {   // finestra chiusa nel frattempo
+    await aggiorna();
+    $('esito').textContent = 'Salvataggio non confermato: controlla i dati';
+    return;
+  }
+  if (!r.rileggi) {
+    x.salvando = false;
+    x.incerta = true;
+    return fase('riprova', r.msg);
+  }
+  // Il foglio è cambiato: si rilegge e si ricontrolla tutto
+  const letto = await aggiorna(), perche = r.msg.replace(': ricarica e ricontrolla', '');
+  x.salvando = x.incerta = false;
+  if (letto && x.operazione !== 'modificaSoggetto') {
+    x.esito = x.richiesta = null;
+    return fase('campi', perche + '. L\'ho appena riletto: controlla i campi e premi Continua');
+  }
+  chiudi();   // la scheda aperta ha ancora i valori di prima: si ricomincia da quelli nuovi
+  vai();
+  $('esito').textContent = 'Non salvato. ' + perche + (letto ? '. L\'ho appena riletto: rifai la modifica' : '');
 }
 $('modulo_form').addEventListener('submit', e => {
   e.preventDefault();
-  if (!aperta) return;
-  if (aperta.esito) {
-    const { esito, dopo } = aperta;
-    dati = esito.dati;
-    $('modulo').close();
-    const dove = dopo?.(dati);
-    if (dove && location.hash !== dove) history.replaceState(null, '', dove);
-    vai();
-    $('esito').textContent = 'Fatto: ' + esito.cosa[0];
-    return;
-  }
+  if (!aperta || aperta.salvando) return;
+  if (aperta.esito) return conferma(aperta);
   const a = Object.fromEntries(aperta.campi.map(([c, i]) => [c.k, i.value]));
   try {
-    aperta.esito = R.prepara(dati, aperta.operazione, aperta.argomenti(a));
+    aperta.scritti = aperta.argomenti(a);
+    aperta.esito = R.prepara(dati, aperta.operazione, aperta.scritti);
   } catch (errore) {
     $('modulo_errore').textContent = errore.message;
     return;
   }
-  fase(true);
+  fase('riepilogo');
   $('riepilogo').replaceChildren(...aperta.esito.cosa.map(t => crea('p', '', t)), ...aperta.esito.avvisi.map(t => avviso('Attenzione: ' + t)));
   $('modulo').scrollTop = 0;
 });
 $('modulo_no').addEventListener('click', () => {
-  if (!aperta?.esito) return $('modulo').close();
+  if (!aperta?.esito || aperta.incerta) return chiudi();
   aperta.esito = null;
-  fase(false);
+  fase('campi');
 });
-$('modulo').addEventListener('close', () => { aperta = null; });
+$('modulo').addEventListener('cancel', e => { if (aperta?.salvando) e.preventDefault(); });
+// L'avviso "close" del browser può arrivare tardi, quando è già aperta un'altra finestra: serve solo per il tasto Esc
+$('modulo').addEventListener('close', () => { if (!$('modulo').open) chiudi(); });
+addEventListener('beforeunload', e => { if (aperta?.salvando) e.preventDefault(); });
 
 // ---------------------------------------------------------------- voci delle tendine
 
@@ -162,7 +220,7 @@ function dividi(g) {
   // Una coppia senza nessuno dei due in gabbia va messa a mano
   const sole = R.coppieIn(dati, g.id).filter(c => !dentro.some(s => s.id === c.maschio || s.id === c.femmina));
   apri('Dividi ' + g.id, 'dividi', [
-    ...dentro.map(s => ({ k: s.id, nome: `${R.anello(s)} · ${SESSI[s.sesso]}`, tipo: 'scelta', voci: meta })),
+    ...dentro.map(s => ({ k: s.id, nome: `${R.anello(s)} · ${sesso(s)}`, tipo: 'scelta', voci: meta })),
     ...sole.map(c => ({ k: c.id, nome: 'Coppia ' + c.id, tipo: 'scelta', voci: meta })), campoData(),
   ], a => ({ id: g.id, data: a.data, meta: a }), () => `#gabbie/${g.id}-A`);
 }
@@ -176,7 +234,7 @@ function riquadro(p) {
     ...dentro.slice(0, max).map(s => crea('span', '', `${s.sesso} ${s.numero}`)),
     dentro.length > max && crea('span', '', `+ altri ${dentro.length - max}`), crea('small', '', stato));
   a.href = '#gabbie/' + p;
-  a.setAttribute('aria-label', `${p}, ${stato}${dentro.length ? ': ' + dentro.map(s => `${SESSI[s.sesso]} ${s.numero}`).join(', ') : ''}`);
+  a.setAttribute('aria-label', `${p}, ${stato}${dentro.length ? ': ' + dentro.map(s => `${sesso(s)} ${s.numero}`).join(', ') : ''}`);
   return a;
 }
 function mappa() {
@@ -204,14 +262,14 @@ function paginaPosto(p) {
   const altra = R.posti(g).find(x => x !== p);
   return [titolo('#gabbie', p, pillolaStato(p)),
     scheda(crea('h2', '', 'Chi c\'è'),
-      ...(dentro.length ? dentro.map(s => riga(`${SESSI[s.sesso]}, ${s.specie}`, linkSoggetto(s))) : [crea('p', 'nota', 'Nessuno')]),
+      ...(dentro.length ? dentro.map(s => riga(`${sesso(s)}, ${s.specie}`, linkSoggetto(s))) : [crea('p', 'nota', 'Nessuno')]),
       ...coppie.map(c => riga('Coppia', link('#coppie', `${c.id}, dal ${R.dataIt(c.inizio)}`)))),
     scheda(crea('h2', '', 'Gabbione'),
       riga('Posizione', `lato ${g.lato === 'SX' ? 'sinistro' : 'destro'}, fila ${g.fila}, colonna ${g.colonna}`),
       riga('Misure', `${g.divisa ? g.larghezza / 2 : g.larghezza} × ${g.altezza} cm`),
       riga('Diviso', ...(altra ? ['sì, altra metà ', linkPosto(altra)] : ['no']))),
-    crea('div', 'azioni riga_azioni', pulsante('Nuovo soggetto', () => nuovoSoggetto(p)), pulsante('Nuova coppia', () => nuovaCoppia(p)),
-      g.divisa ? pulsante('Unisci le metà', () => unisci(g), true) : pulsante('Dividi in due', () => dividi(g), true))];
+    crea('div', 'azioni riga_azioni', modifica('Nuovo soggetto', () => nuovoSoggetto(p)), modifica('Nuova coppia', () => nuovaCoppia(p)),
+      g.divisa ? modifica('Unisci le metà', () => unisci(g), true) : modifica('Dividi in due', () => dividi(g), true))];
 }
 
 // ---------------------------------------------------------------- Soggetti
@@ -222,7 +280,7 @@ function elencoSoggetti() {
     ['specie', 'sesso', 'anno', 'stato'].every(k => !filtri[k] || s[k] === filtri[k])).sort(perAnello);
   return [crea('p', 'nota', trovati.length === 1 ? '1 soggetto' : `${trovati.length} soggetti`), ...trovati.map(s => {
     const a = crea('a', 'voce_lista', crea('span', '', crea('strong', '', R.anello(s)),
-      crea('small', '', [s.specie, s.mutazione, SESSI[s.sesso]].filter(Boolean).join(' · '))),
+      crea('small', '', [s.specie, s.mutazione, sesso(s)].filter(Boolean).join(' · '))),
       R.doppi(dati, s).length > 0 && pillola('Anello doppio', 'ambra'), pillola(s.posto || s.stato, s.posto ? 'blu' : 'grigio'));
     a.href = '#soggetti/' + s.id;
     return a;
@@ -240,7 +298,7 @@ function paginaSoggetti() {
     i.addEventListener('change', () => { filtri[k] = i.value; aggiorna(); });
     return e;
   };
-  return [crea('div', 'azioni riga_azioni', pulsante('Nuovo soggetto', () => nuovoSoggetto())),
+  return [crea('div', 'azioni riga_azioni', modifica('Nuovo soggetto', () => nuovoSoggetto())),
     crea('div', 'modulo filtri', crea('label', 'cerca', 'Cerca per anello', cerca),
       tendina('specie', 'Specie', [['', 'Tutte'], ...valori('specie').map(x => [x, x])]),
       tendina('sesso', 'Sesso', [['', 'Tutti'], ...Object.entries(SESSI)]),
@@ -253,58 +311,148 @@ function paginaSoggetto(s) {
   const doppi = R.doppi(dati, s), movimenti = dati.movimenti.filter(m => m.soggetto === s.id).reverse();
   return [titolo('#soggetti', R.anello(s), pillola(s.stato, R.presente(s) ? 'verde' : 'grigio')),
     ...(doppi.length ? [crea('div', 'c larga', avviso('Anello doppio: lo stesso anello è scritto anche per '), ...doppi.map(x => link('#soggetti/' + x.id, `${x.specie}, ${x.posto || x.stato}`)))] : []),
-    scheda(crea('h2', '', 'Scheda'), riga('Specie', s.specie), riga('Mutazione', s.mutazione), riga('Sesso', SESSI[s.sesso]),
+    scheda(crea('h2', '', 'Scheda'), riga('Specie', s.specie), riga('Mutazione', s.mutazione), riga('Sesso', sesso(s)),
       riga('Nascita', R.dataIt(s.nascita)), riga('Diametro', s.diametro && s.diametro + ' mm'),
       riga('Gabbia', s.posto ? linkPosto(s.posto) : 'nessuna'), riga('Provenienza', s.provenienza), s.note ? riga('Note', s.note) : null),
     gruppo('Famiglia', [riga('Padre', linkSoggetto(R.soggetto(dati, s.padre))), riga('Madre', linkSoggetto(R.soggetto(dati, s.madre))),
       ...R.fratelli(dati, s).map(([x, tipo]) => riga(tipo === 'fratello' ? 'Fratello' : 'Mezzo fratello', linkSoggetto(x))),
       ...R.figli(dati, s.id).map(x => riga('Figlio', linkSoggetto(x)))]),
     gruppo('Movimenti', movimenti.map(m => riga(R.dataIt(m.data), [m.tipo, [m.da, m.a].filter(Boolean).join(' → '), m.note].filter(Boolean).join(', ')))),
-    crea('div', 'azioni riga_azioni', R.presente(s) && pulsante('Sposta', () => sposta(s)), pulsante('Modifica', () => modificaSoggetto(s), true),
-      R.presente(s) && pulsante('Uscita', () => uscita(s), true))];
+    crea('div', 'azioni riga_azioni', R.presente(s) && modifica('Sposta', () => sposta(s)), modifica('Modifica', () => modificaSoggetto(s), true),
+      R.presente(s) && modifica('Uscita', () => uscita(s), true))];
 }
 
 // ---------------------------------------------------------------- Coppie
 
 function schedaCoppia(c) {
-  const m = R.soggetto(dati, c.maschio), f = R.soggetto(dati, c.femmina), parenti = R.parentela(dati, m, f);
-  const altre = c.fine ? [] : R.coppieAperte(dati).filter(x => x.maschio === m.id && x.id !== c.id);
+  const m = R.soggetto(dati, c.maschio), f = R.soggetto(dati, c.femmina), parenti = m && f && R.parentela(dati, m, f);
+  const ibridi = m && f && m.specie !== f.specie;
+  const altre = c.fine ? [] : R.coppieAperte(dati).filter(x => x.maschio === c.maschio && x.id !== c.id);
   return scheda(crea('div', 'testata', crea('h2', '', 'Coppia ' + c.id), pillola(c.fine ? 'Chiusa' : 'Aperta', c.fine ? 'grigio' : 'verde')),
     riga('Maschio', linkSoggetto(m)), riga('Femmina', linkSoggetto(f)),
-    riga('Specie', m.specie === f.specie ? m.specie : `${m.specie} × ${f.specie}`),
+    riga('Specie', ibridi ? `${m.specie} × ${f.specie}` : (m ?? f)?.specie),
     riga('Gabbia', c.fine ? c.posto : linkPosto(c.posto)), riga('Inizio', R.dataIt(c.inizio)), c.fine ? riga('Fine', R.dataIt(c.fine)) : null,
     c.note ? riga('Note', c.note) : null,
-    m.specie !== f.specie && avviso('Specie diverse: i nati sono ibridi'), parenti && avviso('Sono parenti: ' + parenti),
+    ibridi && avviso('Specie diverse: i nati sono ibridi'), parenti && avviso('Sono parenti: ' + parenti),
     altre.length > 0 && avviso('Il maschio è anche in ' + altre.map(x => x.id).join(', ')),
-    !c.fine && [m, f].some(s => s.posto !== c.posto) && avviso('Non sono tutti e due in ' + c.posto),
-    !c.fine && crea('div', 'azioni', pulsante('Chiudi la coppia', () => chiudiCoppia(c), true)));
+    !c.fine && [m, f].some(s => s && s.posto !== c.posto) && avviso('Non sono tutti e due in ' + c.posto),
+    !c.fine && crea('div', 'azioni', modifica('Chiudi la coppia', () => chiudiCoppia(c), true)));
 }
 function paginaCoppie() {
   const stagioni = [...new Set(dati.coppie.map(c => c.stagione))].sort().reverse();
   if (!stagioni.includes(stagione)) stagione = stagioni[0] ?? '';
   const [, i, e] = campo({ k: 'stagione', nome: 'Stagione', tipo: 'scelta', v: stagione, voci: stagioni.map(x => [x, x]) });
   i.addEventListener('change', () => { stagione = i.value; disegna(); });
-  return [crea('div', 'azioni riga_azioni', pulsante('Nuova coppia', () => nuovaCoppia())), crea('div', 'modulo larga', e),
+  return [crea('div', 'azioni riga_azioni', modifica('Nuova coppia', () => nuovaCoppia())), crea('div', 'modulo larga', e),
     ...dati.coppie.filter(c => c.stagione === stagione).map(schedaCoppia)];
 }
+
+// ---------------------------------------------------------------- Foglio
+
+// Sui telefoni si apre "Condividi", che funziona anche con l'app installata; sul PC si scarica
+async function esporta(nome, testo, tipo) {
+  const file = new File([testo], `${nome} ${F.stato.letto.slice(0, 10)}.${tipo === 'text/csv' ? 'csv' : 'json'}`, { type: tipo });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = link(URL.createObjectURL(file), '');
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function paginaFoglio() {
+  if (demo) return [scheda(crea('h2', '', 'Dati finti'), crea('p', 'nota', 'Premi "Esci" in alto per collegare il foglio vero.'))];
+  const { segnalazioni } = F.stato, tabelle = { soggetti: 'Soggetti', gabbie: 'Gabbie', coppie: 'Coppie', movimenti: 'Movimenti' };
+  return [
+    scheda(crea('h2', '', 'Da controllare nel foglio'),
+      ...(segnalazioni.length ? segnalazioni.map(avviso) : [crea('p', 'nota', 'Niente: nell\'ultima lettura era tutto a posto')])),
+    scheda(crea('h2', '', 'Esporta'), crea('p', 'nota', `Dati letti il ${quando()}. CSV si apre con Excel, JSON contiene tutto.`),
+      crea('div', 'azioni', ...Object.entries(tabelle).map(([k, nome]) => pulsante(nome + ' CSV', () => esporta('Registro ' + k, F.csv(dati, k), 'text/csv'), true)),
+        pulsante('Tutto JSON', () => esporta('Registro allevamento', F.json({ ...F.stato, dati }), 'application/json'), true))),
+    scheda(crea('h2', '', 'Questo telefono'),
+      crea('p', 'nota', '"Dimentica" toglie dal telefono indirizzo, chiave e copia del registro. Il foglio non cambia.'),
+      crea('div', 'azioni', pulsante('Dimentica', () => {
+        if (!confirm('Togliere da questo telefono indirizzo, chiave e copia del registro?')) return;
+        F.dimentica();
+        dati = null;
+        vai();
+      }, true))),
+  ];
+}
+
+// ---------------------------------------------------------------- da dove arrivano i dati
+
+function quando() {
+  const [giorno, ora] = F.stato.letto.split(' ');
+  return ora ? `${giorno.split('-').reverse().slice(0, 2).join('/')} alle ${ora}` : '';
+}
+function fonte() {
+  const { leggendo, problema, segnalazioni, fresco } = F.stato, vecchi = !F.puoScrivere();
+  $('demo').hidden = !demo;
+  $('fonte').hidden = demo || !F.collegato();
+  $('primo_avvio').hidden = demo || F.collegato();
+  $('menu').hidden = !demo && !F.collegato();
+  $('fonte').classList.toggle('vecchi', vecchi);
+  $('fonte_testo').textContent = leggendo ? (dati ? `Copia del ${quando()}. ` : '') + 'Lettura dal foglio in corso...'
+    : !vecchi ? `Letto dal foglio il ${quando()}` + (segnalazioni.length ? `. Da controllare: ${segnalazioni.length}, vedi Foglio` : '')
+    : `${dati ? `Copia del ${quando()}, modifiche disattivate` : 'Nessun dato'}. ${fresco ? 'Telefono senza Internet' : problema}`;
+  $('aggiorna').disabled = leggendo;
+  document.querySelectorAll('[data-modifica]').forEach(b => { b.disabled = !puoModificare(); });
+}
+async function aggiorna() {
+  const prima = JSON.stringify(dati), lettura = F.leggi();
+  fonte();
+  const letto = await lettura;
+  if (demo || !F.collegato()) return false;
+  dati = F.stato.dati;
+  if (JSON.stringify(dati) !== prima || location.hash === '#foglio') disegna(); else fonte();
+  return letto;
+}
+$('aggiorna').addEventListener('click', () => { $('esito').textContent = ''; aggiorna(); });
+addEventListener('online', fonte);
+addEventListener('offline', fonte);
+
+$('accesso').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  if ($('collega').disabled) return;
+  $('collega').disabled = $('vedi_demo').disabled = true;
+  $('collega').textContent = 'Collegamento in corso...';
+  $('accesso_errore').textContent = '';
+  const errore = await F.entra({ indirizzo: f.indirizzo.value, chiave: f.chiave.value }, f.ricorda.checked);
+  $('collega').disabled = $('vedi_demo').disabled = false;
+  $('collega').textContent = 'Collega';
+  $('accesso_errore').textContent = errore;
+  if (errore) return;
+  e.target.reset();
+  dati = F.stato.dati;
+  vai();
+});
+$('vedi_demo').addEventListener('click', () => { demo = true; dati = datiFinti(); vai(); });
+$('esci_demo').addEventListener('click', () => { demo = false; dati = F.stato.dati; vai(); });
 
 // ---------------------------------------------------------------- cambio di pagina
 
 function disegna() {
   const [pagina, id] = location.hash.slice(1).split('/');
+  fonte();
+  if (!dati) return $('vista').replaceChildren();
   const s = pagina === 'soggetti' && R.soggetto(dati, id);
-  $('vista').replaceChildren(...(s ? paginaSoggetto(s) : pagina === 'soggetti' ? paginaSoggetti() : pagina === 'coppie' ? paginaCoppie()
+  $('vista').replaceChildren(...(s ? paginaSoggetto(s) : pagina === 'soggetti' ? paginaSoggetti() : pagina === 'coppie' ? paginaCoppie() : pagina === 'foglio' ? paginaFoglio()
     : R.tuttiPosti(dati).includes(id) ? paginaPosto(id) : mappa()));
-  const voce = ['soggetti', 'coppie'].includes(pagina) ? pagina : 'gabbie';
+  const voce = ['soggetti', 'coppie', 'foglio'].includes(pagina) ? pagina : 'gabbie';
   document.querySelectorAll('nav a').forEach(a => {
     if (a.hash === '#' + voce) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
 }
 function vai() {
-  if ($('modulo').open) $('modulo').close();
+  if ($('modulo').open && !aperta?.salvando) chiudi();
   $('esito').textContent = '';
   disegna();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', vai);
+F.avvia();
+dati = F.stato.dati;
 vai();
+if (F.collegato()) aggiorna();

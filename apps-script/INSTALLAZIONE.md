@@ -51,11 +51,15 @@ Senza specie non si possono inserire soggetti. I giorni di speratura, cova e ane
 2. Apri sul PC il file `strumenti/prova_collegamento.html`, incolla indirizzo e chiave, premi **Prova**.
    Deve finire con "Tutto a posto".
 
+## 8. Collegare la web app
+Su ogni telefono: web app → **Allevamento**, incolla indirizzo e chiave, **Collega**.
+Per portarli sul telefono usa una nota tua (per esempio Google Keep) e poi cancellala, anche dal cestino.
+
 ---
 
 ## Dopo
 
-- **Telefono perso:** Registro → Cambia la chiave. Quella vecchia smette subito di funzionare.
+- **Telefono perso:** Registro → Cambia la chiave. Quella vecchia smette subito di funzionare. L'ultima copia già scaricata resta però in quel telefono.
 - **Modifiche a mano nel foglio:** si possono fare, ma non cambiare gli ID e non cancellare righe. Dopo, usa Registro → Controlla i dati.
 - **Stampare:** Registro → Aggiorna il riepilogo, poi stampa la scheda Riepilogo.
 - **Copie:** ogni domenica notte, nella cartella "Copie registro allevamento" di Drive. Restano le ultime 12. Se una copia non riesce, Google ti manda un'email.
