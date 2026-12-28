@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="referrer" content="no-referrer">
+<title>Prova del collegamento al foglio</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; background: #101820; color: #e8eef2; }
+  label { display: block; margin: 12px 0; } input { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; }
+  button { padding: 10px 18px; font: inherit; } li { margin: 6px 0; } .no { color: #ff9b8a; } .si { color: #8fe3a5; }
+</style>
+<h1>Prova del collegamento al foglio</h1>
+<p>Legge e basta: non scrive niente nel foglio. Indirizzo e chiave vanno solo a Google e non vengono salvati.</p>
+<form id="modulo">
+  <label>Indirizzo dello script <input id="indirizzo" type="url" autocomplete="off" required></label>
+  <label>Chiave <input id="chiave" type="password" autocomplete="off" required></label>
+  <button>Prova</button>
+</form>
+<ol id="esiti"></ol>
+<p id="fine" role="status"></p>
+<script>
+const $ = id => document.getElementById(id);
+$('modulo').addEventListener('submit', async e => {
+  e.preventDefault();
+  const indirizzo = $('indirizzo').value.trim(), chiave = $('chiave').value.trim();
+  $('esiti').replaceChildren();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(indirizzo)) {
+    $('fine').textContent = 'L\'indirizzo deve cominciare con https://script.google.com/macros/s/ e finire con /exec';
+    return;
+  }
+  $('fine').textContent = 'Prova in corso...';
+  // text/plain: così il browser non manda la richiesta preliminare, che Apps Script non sa gestire
+  const manda = async corpo => (await fetch(indirizzo, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) })).json();
+  const rifiutata = r => r.ok === false && r.chiave === false && !r.dati;
+  let male = 0;
+  const prova = async (nome, fai) => {
+    let testo, bene = false;
+    const t = performance.now();
+    try { testo = await fai(); bene = testo !== false; } catch (errore) { testo = errore.message; }
+    if (!bene) male++;
+    const li = document.createElement('li');
+    li.className = bene ? 'si' : 'no';
+    li.textContent = `${bene ? 'Bene' : 'NON VA'}: ${nome}${typeof testo === 'string' ? ' (' + testo + ')' : ''}, ${((performance.now() - t) / 1000).toFixed(1)} s`;
+    $('esiti').append(li);
+  };
+  await prova('aprendo l\'indirizzo non si vede nessun dato', async () => { const r = await (await fetch(indirizzo)).json(); return r.ok === false && !r.dati; });
+  await prova('senza chiave rifiuta', async () => rifiutata(await manda({ azione: 'leggi' })));
+  await prova('con una chiave sbagliata rifiuta', async () => rifiutata(await manda({ chiave: 'x'.repeat(40), azione: 'leggi' })));
+  await prova('con la chiave giusta legge', async () => {
+    const r = await manda({ chiave, azione: 'leggi' });
+    if (!r.ok) throw new Error(r.msg);
+    return `gabbie ${r.dati.gabbie.length}, soggetti ${r.dati.soggetti.length}, specie ${r.dati.elenchi.specie.length}, segnalazioni ${r.segnalazioni.length}`;
+  });
+  await prova('un\'azione sconosciuta viene rifiutata', async () => { const r = await manda({ chiave, azione: 'prova' }); return r.ok === false && /sconosciuta/.test(r.msg); });
+  $('fine').textContent = male ? `Prove non riuscite: ${male}` : 'Tutto a posto';
+});
+</script>
+</html>

@@ -4,6 +4,8 @@ import re
 import sys
 from pathlib import Path
 
+import regole_script
+
 R = Path(__file__).resolve().parent.parent
 leggi = lambda f: (R / f).read_text(encoding="utf-8")
 guai = []
@@ -28,6 +30,12 @@ for f in sorted(veri | {"sw.js"}):
             guai.append(f"{f}: percorso assoluto (su GitHub Pages non funziona)")
         if re.search(r"innerHTML|insertAdjacentHTML|document\.write", t):
             guai.append(f"{f}: testo inserito come HTML")
+
+if regole_script.codice() != leggi("apps-script/Codice.gs"):
+    guai.append("Codice.gs non ha le regole di registro.js: python strumenti/regole_script.py")
+for p in [*R.glob("*.*"), *R.glob("apps-script/*"), *R.glob("strumenti/*.*")]:   # il repository è pubblico
+    if p.suffix in (".js", ".mjs", ".html", ".md", ".gs", ".json", ".py") and re.search(r"macros/s/[\w-]{20}|spreadsheets/d/[\w-]{20}", p.read_text(encoding="utf-8")):
+        guai.append(f"{p.name}: contiene l'indirizzo dello script o del foglio")
 
 print("\n".join(guai) or f"Tutto a posto, versione {v['app.js']}")
 sys.exit(bool(guai))

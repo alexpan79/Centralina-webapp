@@ -22,6 +22,7 @@ HTML, CSS e JavaScript semplici: nessun framework, nessuna compilazione.
 | `allevamento.html`, `.css`, `.js` | pagina Allevamento: gabbie, soggetti, coppie |
 | `registro.js` | regole del registro, senza grafica (prove: `node strumenti/prova_registro.mjs`) |
 | `allevamento-demo.js` | dati finti del registro |
+| `apps-script/` | script del foglio Google del registro e guida per installarlo (`INSTALLAZIONE.md`) |
 | `strumenti/` | icone e controlli prima di pubblicare (Python) |
 
 ## Provarla sul PC
@@ -31,6 +32,12 @@ python -m http.server 8090 --bind 127.0.0.1
 ```
 
 Poi aprire `http://localhost:8090`.
+
+## Script del foglio
+
+Le regole stanno solo in `registro.js`: dopo ogni modifica, `python strumenti/regole_script.py` le copia in
+`apps-script/Codice.gs`. Prove sul PC: `node strumenti/prova_script.mjs` (usa un Google finto). Con lo script installato:
+"Prova il foglio" nel menu del foglio e `strumenti/prova_collegamento.html`.
 
 ## Pubblicare una versione nuova
 

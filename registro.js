@@ -1,6 +1,7 @@
 // Regole del registro dell'allevamento: gabbie, soggetti, coppie e movimenti. Qui non c'è niente di grafico.
 // Nomi e colonne sono quelli del foglio. Ogni operazione lavora su una copia dei dati e la restituisce solo se è tutta
 // valida: { dati, cosa, avvisi }. Se qualcosa non va solleva un errore con la frase da mostrare.
+// Le stesse regole girano anche nello script del foglio: dopo ogni modifica, python strumenti/regole_script.py
 
 // ---------------------------------------------------------------- date: sempre AAAA-MM-GG, ora italiana
 
@@ -52,11 +53,12 @@ export function parentela(d, a, b) {
 
 // ---------------------------------------------------------------- operazioni
 
-const nuovoId = (righe, lettera, cifre) =>
-  lettera + String(Math.max(0, ...righe.map(r => Number(r.id.slice(1)))) + 1).padStart(cifre, '0');
+// d.ultimi: ultimi numeri già usati secondo il foglio, così un ID non torna mai anche se una riga sparisce
+const nuovoId = (d, tabella, lettera, cifre) =>
+  lettera + String(Math.max(d.ultimi?.[lettera] ?? 0, ...d[tabella].map(r => Number(r.id.slice(1)))) + 1).padStart(cifre, '0');
 
 function muovi(d, s, tipo, giorno, a, note = '') {
-  d.movimenti.push({ id: nuovoId(d.movimenti, 'M', 4), data: giorno, soggetto: s.id, tipo, da: s.posto, a, note });
+  d.movimenti.push({ id: nuovoId(d, 'movimenti', 'M', 4), data: giorno, soggetto: s.id, tipo, da: s.posto, a, note });
   s.posto = a;
 }
 function postoValido(d, posto) {
@@ -77,6 +79,7 @@ function compila(d, s, a, avvisi) {
   if (!/^\d{4}$/.test(t('anno')) || t('anno') < '1990' || t('anno') > oggi().slice(0, 4)) throw new Error('Anno dell\'anello: 4 cifre, non futuro');
   if (!/^[\p{L}\d]{1,8}$/u.test(t('numero'))) throw new Error('Numero dell\'anello: da 1 a 8 lettere o cifre');
   if (!d.elenchi.specie.includes(t('specie'))) throw new Error('Specie: da scegliere');
+  if (!/^(\d{1,2}([.,]\d{1,2})?)?$/.test(t('diametro'))) throw new Error('Diametro: scrivi un numero, per esempio 2,7');
   if (!['M', 'F', '?'].includes(t('sesso'))) throw new Error('Sesso: da scegliere');
   if (t('nascita')) data(t('nascita'), 'Nascita');
   Object.assign(s, Object.fromEntries(['rna', 'anno', 'numero', 'diametro', 'specie', 'mutazione', 'sesso', 'nascita', 'padre', 'madre', 'provenienza', 'note']
@@ -97,7 +100,7 @@ function compila(d, s, a, avvisi) {
 
 const OPERAZIONI = {
   nuovoSoggetto(d, a, cosa, avvisi) {
-    const s = { id: nuovoId(d.soggetti, 'U', 4), certi: true, covata: '', affido: '', posto: '', stato: 'Presente' };
+    const s = { id: nuovoId(d, 'soggetti', 'U', 4), certi: true, covata: '', affido: '', posto: '', stato: 'Presente' };
     compila(d, s, a, avvisi);
     postoValido(d, a.posto);
     if (occupanti(d, a.posto).length) avvisi.push(`In ${a.posto} c'è già qualcuno`);
@@ -109,6 +112,7 @@ const OPERAZIONI = {
 
   modificaSoggetto(d, a, cosa, avvisi) {
     const s = soggetto(d, a.id), prima = { ...s };
+    if (!s) throw new Error('Soggetto non trovato');
     compila(d, s, a, avvisi);
     for (const c of d.coppie)
       if ((c.maschio === s.id && s.sesso !== 'M') || (c.femmina === s.id && s.sesso !== 'F'))
@@ -199,7 +203,7 @@ const OPERAZIONI = {
     for (const c of coppieIn(d, a.posto)) avvisi.push(`In ${a.posto} c'è già la coppia ${c.id}`);
     const altri = occupanti(d, a.posto).filter(s => s !== m && s !== f);
     if (altri.length) avvisi.push(`In ${a.posto} c'è anche ${altri.map(anello).join(', ')}`);
-    const c = { id: nuovoId(d.coppie, 'C', 3), stagione: a.stagione, maschio: m.id, femmina: f.id, posto: a.posto, inizio: a.data, fine: '', note: (a.note ?? '').trim() };
+    const c = { id: nuovoId(d, 'coppie', 'C', 3), stagione: a.stagione, maschio: m.id, femmina: f.id, posto: a.posto, inizio: a.data, fine: '', note: (a.note ?? '').trim() };
     d.coppie.push(c);
     cosa.push(`Nuova coppia ${c.id}, stagione ${c.stagione}`, `Maschio ${anello(m)}`, `Femmina ${anello(f)}`, `Gabbia ${c.posto}`);
     for (const s of [m, f]) {
@@ -221,12 +225,31 @@ const OPERAZIONI = {
 
 // Un movimento non può venire prima dell'ultimo dello stesso soggetto
 function dopo(d, s, giorno) {
-  const ultimo = d.movimenti.filter(m => m.soggetto === s.id).map(m => m.data).sort().at(-1);
+  const ultimo = d.movimenti.filter(m => m.soggetto === s.id).map(m => m.data).sort().pop();
   if (ultimo && giorno < ultimo) throw new Error(`${anello(s)} ha già un movimento del ${dataIt(ultimo)}`);
 }
 
+// Solo testi, con gli spazi in ordine; 'meta' (di dividi) contiene altri testi
+function pulisci(a) {
+  if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('Richiesta non valida');
+  return Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined).map(([k, v]) => {
+    if (k === 'meta') return [k, pulisci(v)];
+    if (typeof v === 'boolean') return [k, v];
+    if (typeof v !== 'string' || v.length > 1000) throw new Error(`${k}: testo non valido`);
+    return [k, v.replace(/\s+/g, ' ').trim()];
+  }));
+}
+
 export function prepara(dati, operazione, argomenti) {
-  const d = structuredClone(dati), cosa = [], avvisi = [];
-  OPERAZIONI[operazione](d, argomenti, cosa, avvisi);
+  if (!Object.keys(OPERAZIONI).includes(operazione)) throw new Error('Operazione sconosciuta');
+  const d = JSON.parse(JSON.stringify(dati)), cosa = [], avvisi = [];
+  OPERAZIONI[operazione](d, pulisci(argomenti), cosa, avvisi);
   return { dati: d, cosa, avvisi };
 }
+
+// Righe nuove o cambiate fra due copie dei dati: [{ tabella, id, prima (null se nuova), dopo }]
+export const cambiate = (vecchi, nuovi) => ['gabbie', 'soggetti', 'coppie', 'movimenti'].flatMap(tabella => {
+  const c = new Map(vecchi[tabella].map(r => [r.id, r]));
+  return nuovi[tabella].filter(r => JSON.stringify(c.get(r.id)) !== JSON.stringify(r))
+    .map(dopo => ({ tabella, id: dopo.id, prima: c.get(dopo.id) ?? null, dopo }));
+});
