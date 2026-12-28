@@ -21,7 +21,7 @@ export const testo = v => manca(v) || v === '' ? { testo: 'non disponibile', na:
 
 // Perché manca il valore di un sensore ("" = il sensore va, il perché non si sa)
 export function percheSensore(s, nome) {
-  const testi = nome === 'luce' ? { assente: 'sensore non collegato', guasto: 'sensore guasto' }
+  const testi = nome.startsWith('luce') ? { assente: 'sensore non collegato', guasto: 'sensore guasto' }
                                 : { assente: 'sonda non collegata', guasto: 'sonda guasta' };
   return testi[s.sensori?.[nome]] ?? '';
 }

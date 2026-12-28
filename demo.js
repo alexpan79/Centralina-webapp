@@ -11,12 +11,12 @@ function base(ms) {
   const ora = oraItaliana(ms).slice(11, 16);
   const giorno = ora >= '07:30' && ora < '20:00', vent = ora >= '08:00' && ora < '20:00';
   return {
-    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.9.0', ora: oraItaliana(ms), fonte: 'NTP',
+    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.15.0', ora: oraItaliana(ms), fonte: 'NTP',
     acceso: 275400 + Math.floor(ms / 1000) % 3600,
     t_amb: d1(20.8 + onda * .3), u_amb: d1(52 + onda), amb_da: 'amb1',
     t_amb1: d1(20.8 + onda * .3), u_amb1: d1(52 + onda), t_amb2: d1(21 + onda * .3), u_amb2: d1(51.2 + onda),
-    gas: 148.5, iaq: 42, iaq_prec: 3, co2_eq: Math.round(620 + onda * 15), voc_eq: 0.74, t_nido: 34.1, lux: giorno ? 410 : 0,
-    sensori: { amb1: 'ok', amb2: 'ok', nido: 'ok', luce: 'ok' },
+    gas: 148.5, iaq: 42, iaq_prec: 3, co2_eq: Math.round(620 + onda * 15), voc_eq: 0.74, t_nido: 34.1, lux: giorno ? 410 : 0, lux2: giorno ? 520 : 0,
+    sensori: { amb1: 'ok', amb2: 'ok', nido: 'ok', luce: 'ok', luce2: 'ok' },
     luci: { led1: 0, led2: 0, led3: giorno ? 100 : 0, neon1: giorno, neon2: giorno, modo: 'programma', ripresa: false, ripresa_fine: null,
             alba: '07:00', tramonto: '20:30', manuale: 0, regime: giorno, test: 0, periodo: 0, periodo_s: 0,
             periodo_ora: null, periodo_data: null, programma: 2, ver: 0 },
@@ -61,7 +61,7 @@ function letture(ms, s) {
 function storico(giorno) {
   const adesso = oraItaliana(Date.now()), oggi = adesso.slice(0, 10), seme = Number(giorno.slice(8)) + Number(giorno.slice(5, 7)) * 31;
   const fine = giorno < oggi ? 288 : giorno > oggi ? 0 : Math.floor((adesso.slice(11, 13) * 60 + Number(adesso.slice(14, 16))) / 5);
-  const g = { letto: 1, t: [], u: [], lux: [], led: [], neon: [] };
+  const g = { letto: 1, t: [], u: [], lux: [], lux2: [], led: [], neon: [] };
   for (let i = 0; i < 288; i++) {
     const m = i * 5, ok = i < fine && giorno >= oraItaliana(Date.now() - 30 * 86400000).slice(0, 10);
     const onda = Math.sin((m - 540) / 1440 * 2 * Math.PI), piccola = Math.sin(i / 5 + seme) * .15 + Math.sin(i / 13 + seme * 3) * .2;
@@ -72,6 +72,8 @@ function storico(giorno) {
     g.led.push(ok ? Math.min(100, led) : null);
     g.neon.push(ok ? neon : null);
     g.lux.push(ok ? Math.round(Math.min(100, led) * .6 + neon * (345 + piccola * 30)) : null);
+    // Il secondo sensore c'è solo da una settimana: prima il grafico mostra l'altro
+    g.lux2.push(ok && giorno >= oraItaliana(Date.now() - 7 * 86400000).slice(0, 10) ? Math.round(g.lux[i] * 1.27) : null);
   }
   return g;
 }
@@ -102,15 +104,16 @@ const CASI = {
     s.allarmi = [allarme('SENSORE', 'avviso', 'Sonda 1 ambiente (SHT41) guasta o scollegata: uso la sonda 2')];
   }],
   sonde: ['Tutte le sonde guaste', s => {
-    s.t_amb = s.u_amb = s.amb_da = s.t_amb1 = s.u_amb1 = s.t_nido = s.lux = null;
+    s.t_amb = s.u_amb = s.amb_da = s.t_amb1 = s.u_amb1 = s.t_nido = s.lux = s.lux2 = null;
     senzaSonda2(s, 'assente');
-    s.sensori = { amb1: 'guasto', amb2: 'assente', nido: 'guasto', luce: 'guasto' };
-    s.errori.aperti = 4;
+    s.sensori = { amb1: 'guasto', amb2: 'assente', nido: 'guasto', luce: 'guasto', luce2: 'guasto' };
+    s.errori.aperti = 5;
     s.allarmi = [allarme('RISC_SONDA', 'allarme', 'Riscaldamento fermo: nessuna sonda ambiente funziona, valvola chiusa'),
       allarme('SENSORE', 'avviso', 'Sonda 1 ambiente (SHT41) guasta o scollegata'),
       allarme('SENSORE', 'avviso', 'Sonda 2 ambiente (BME680) guasta o scollegata'),
       allarme('SENSORE', 'avviso', 'Sonda temperatura nido (DS18B20) guasto'),
-      allarme('SENSORE', 'avviso', 'Sensore luce (BH1750) guasto')];
+      allarme('SENSORE', 'avviso', 'LUX Centralina (BH1750) guasto'),
+      allarme('SENSORE', 'avviso', 'LUX ambiente centrale (BH1750) guasto')];
   }],
   ora: ['ORA PERSA', s => {
     s.ora = s.ts = null; s.fonte = 'nessuna';
@@ -126,21 +129,21 @@ const CASI = {
     // La giornata dura 13 ore; "24:00" = finisce a mezzanotte, come nel protocollo
     const fine = inizio < '11:00' ? oraItaliana(ms - p * 1800000 + 13 * 3600000).slice(11, 16) : '24:00';
     Object.assign(s.luci, { led1: Math.round(p * 1000) / 10, led3: 0, neon1: false, neon2: false, alba: inizio, tramonto: fine, regime: false });
-    s.lux = Math.round(p * 120);
+    s.lux = Math.round(p * 120); s.lux2 = Math.round(p * 150);
   }],
   naturale: ['Programma Naturale', s => {
     Object.assign(s.luci, { programma: 5, alba: '07:00', tramonto: '18:00', sole_alba: '07:30', sole_tramonto: '17:30', limitata: 1 });
     if (s.ora && s.ora.slice(11, 16) >= '17:30') {   // più corto degli altri: dalle 17:30 tramonto, poi notte
       Object.assign(s.luci, { led3: 0, neon1: false, neon2: false, regime: false });
-      s.lux = 0;
-      if (s.ora.slice(11, 16) < '18:00') { s.luci.led1 = 50; s.lux = 60; }
+      s.lux = s.lux2 = 0;
+      if (s.ora.slice(11, 16) < '18:00') { s.luci.led1 = 50; s.lux = 60; s.lux2 = 75; }
     }
   }],
   ripresa: ['Ripresa graduale dopo un riavvio', (s, c, ms) => {
     s.acceso = 45; s.iaq_prec = 0; s.clima.co2_ok = false;
     // La ripresa si vede solo di giorno: di notte la demo finge che siano le 10 del mattino
     if (!s.luci.regime) { ms = Date.parse(s.ora.slice(0, 10) + 'T10:15:00+01:00'); s.ora = oraItaliana(ms); }
-    s.lux = 150; s.luci.regime = true;
+    s.lux = 150; s.lux2 = 190; s.luci.regime = true;
     Object.assign(s.luci, { led3: 38, neon1: false, neon2: false, ripresa: true,
       ripresa_fine: oraItaliana(ms + 90000).slice(11, 16) });
   }],

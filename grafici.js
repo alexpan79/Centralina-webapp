@@ -57,6 +57,8 @@ export function grafici(s, letti, c) {
   if (D.manca(s.ora) && !giorno) return [crea('p', 'nota larga', "Ora non disponibile: manca il giorno da mostrare.")];
   const oggi = D.manca(s.ora) ? giorno : s.ora.slice(0, 10), scelto = giorno ?? oggi;
   const g = c.storico(scelto);
+  // Nei giorni senza "LUX ambiente centrale" (prima che ci fosse) si mostra l'altro sensore, con il suo nome
+  const soloCentralina = g.lux2.every(D.manca) && !g.lux.every(D.manca);
   const vuoto = g.avviso ? 'Dati non disponibili' : g.letto ? 'Nessun dato registrato in questo giorno' : 'Lettura in corso…';
   const tasto = (passo, nome, fermo) => {
     const b = crea('button', 'tondo' + (passo > 0 ? ' gira180' : ''), icona('indietro'));
@@ -78,6 +80,6 @@ export function grafici(s, letti, c) {
     crea('p', 'nota larga stato_lettura' + (g.avviso ? ' arancio' : ''), g.avviso || g.lettura || ' '),
     uno(crea('strong', '', 'Temperatura (SHT41)'), g.t, '°C', 1, 'arancio', 2),
     uno(crea('strong', '', 'Umidità (SHT41)'), g.u, '%', 1, 'ciano', 10),
-    uno(crea('span', 'legenda', voce('v_lux', 'Lux (BH1750)'), voce('v_led', 'LED 1'), voce('v_neon', 'Neon 1')), g.lux, 'lx', 0, 'blu', 10, true),
+    uno(crea('span', 'legenda', voce('v_lux', soloCentralina ? 'LUX Centralina' : 'LUX ambiente centrale'), voce('v_led', 'LED 1'), voce('v_neon', 'Neon 1')), soloCentralina ? g.lux : g.lux2, 'lx', 0, 'blu', 10, true),
   ];
 }

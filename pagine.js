@@ -25,8 +25,17 @@ function cielo(s) {
     crea('div', 'ambiente',
       misura('termometro', 'arancio', 'Temperatura', s.t_amb, '°C', s, 'T_'),
       misura('goccia', 'ciano', 'Umidità', s.u_amb, '%', s, 'U_'),
+      misuraLux(s),
       s.amb_da === 'amb2' && crea('p', 'riserva', 'sonda 2 (BME680): la sonda 1 non va'),
       pulsanteIspezione(s, l)));
+}
+
+// Luce dell'ambiente centrale (secondo BH1750); le centraline prima della 2.15.0 non la mandano
+const lux2 = s => D.valore(s.lux2, 'lux', 0, D.percheSensore(s, 'luce2'));
+function misuraLux(s) {
+  const v = lux2(s);
+  return crea('div', 'mis lux', cerchio('sole', 'ambra'), crea('div', '', crea('small', '', 'LUX ambiente centrale'),
+    crea('div', 'numero' + (v.na ? ' na' : ''), v.na ? v.testo : D.numero(s.lux2), !v.na && crea('small', '', ' lux'))));
 }
 
 // Temperatura o umidità dell'ambiente, accanto al sole
@@ -80,7 +89,7 @@ export function ambiente(s) {
   const p = nome => D.percheSensore(s, nome), c = s.clima ?? {};
   const stato = nome => {
     const x = s.sensori?.[nome];
-    return pillola((nome === 'luce' ? D.STATI_LUCE : D.STATI_SENSORE)[x] ?? x ?? '--', x === 'ok' ? 'verde' : 'rosso');
+    return pillola((nome.startsWith('luce') ? D.STATI_LUCE : D.STATI_SENSORE)[x] ?? x ?? '--', x === 'ok' ? 'verde' : x ? 'rosso' : 'grigio');
   };
   const [risc, vent] = accessori(c);
   const g = D.giudizio(s.iaq), prec = s.iaq_prec;
@@ -92,7 +101,8 @@ export function ambiente(s) {
                u: D.valore(s.u_amb, '%', 0), fuori: D.haAllarme(s, 'T_'), uFuori: D.haAllarme(s, 'U_'),
                x: s.amb_da === 'amb2' ? 'sonda 2 (BME680): la sonda 1 non va' : s.amb_da === 'amb1' ? 'Sonda 1 (SHT41)' : '',
                coloreX: s.amb_da === 'amb2' ? 'ambra' : '' }),
-    riquadro({ nome: 'Luce (BH1750)', icona: 'sole', colore: 'ambra', stato: stato('luce'), v: D.valore(s.lux, 'lux', 0, p('luce')), x: 'Luce misurata' }),
+    riquadro({ nome: 'LUX ambiente centrale', icona: 'sole', colore: 'ambra', stato: stato('luce2'), v: lux2(s), x: 'Sensore BH1750' }),
+    riquadro({ nome: 'LUX Centralina', icona: 'sole', colore: 'ambra', stato: stato('luce'), v: D.valore(s.lux, 'lux', 0, p('luce')), x: 'Sensore BH1750' }),
     scheda(risc, riga('Si accende sotto', D.valore(c.soglia_ora, '°C', 1)), riga('Margine', D.valore(c.margine, '°C', 1))),
     scheda(vent, riga('CO2 per la ventola', c.co2_ok ? D.valore(s.co2_eq, 'ppm') : { testo: 'non disponibile', na: true })),
     riquadro({ nome: 'Sonda 1 (SHT41)', icona: 'termometro', colore: 'ciano', stato: stato('amb1'), v: D.valore(s.t_amb1, '°C', 1, p('amb1')),

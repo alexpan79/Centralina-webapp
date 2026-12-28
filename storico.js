@@ -4,7 +4,7 @@ const CASELLE = 288;             // una ogni 5 minuti
 const ATTESA_MS = 500;           // si legge quando si è finito di cambiare giorno
 const RILEGGI_MS = 5 * 60000;    // oggi cresce, e ieri può completarsi in ritardo: si chiedono solo le righe nuove
 const RIPROVA_MS = 10000;        // dopo un errore
-const PARTI = [['dati', 'temperatura e umidità', ['t', 'u', 'lux']], ['luce', 'luci', ['led', 'neon', 'lux']]];
+const PARTI = [['dati', 'temperatura e umidità', ['t', 'u', 'lux', 'lux2']], ['luce', 'luci', ['led', 'neon', 'lux', 'lux2']]];
 
 const aspetta = ms => new Promise(f => setTimeout(f, ms));
 
@@ -19,7 +19,7 @@ export function creaStorico(comando, avvisa) {
     return g;
   }
   function svuota(g) {
-    for (const k of ['t', 'u', 'lux', 'led', 'neon']) g[k] = Array(CASELLE).fill(null);
+    for (const k of ['t', 'u', 'lux', 'lux2', 'led', 'neon']) g[k] = Array(CASELLE).fill(null);
   }
   function serve(g) {
     const adesso = Date.now();
@@ -57,7 +57,7 @@ export function creaStorico(comando, avvisa) {
           g.letto = 0;
           return false;
         }
-        for (const l of liste) d[l].forEach((v, i) => { if (v !== null) g[l][d.k + i] = v; });
+        for (const l of liste) d[l]?.forEach((v, i) => { if (v !== null) g[l][d.k + i] = v; });
         g.da[cosa] = d.da;
         g.perc = d.tot ? Math.min(100, Math.floor(d.da / d.tot * 100)) : 0;
         fine = d.fine;

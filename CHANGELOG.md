@@ -1,5 +1,10 @@
 # Versioni della web app
 
+## 1.3.0
+- Secondo sensore di luce: **LUX ambiente centrale** nella pagina Dati e nel grafico con LED 1 e neon 1. Il primo si chiama
+  **LUX Centralina** e sta nella pagina Ambiente. Serve la centralina 2.15.0: con una più vecchia si legge "non disponibile".
+- Nei giorni senza il secondo sensore il grafico mostra LUX Centralina, con il suo nome.
+
 ## 1.2.0
 - La pagina **Allevamento** legge e scrive nel foglio Google: al primo avvio chiede indirizzo dello script e chiave
   ("Ricorda su questo telefono", "Dimentica"). I dati finti restano come prova.
