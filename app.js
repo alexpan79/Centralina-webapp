@@ -7,7 +7,7 @@ import { dati, ambiente, luci, programmi, test } from './pagine.js';
 import { impostazioni } from './impostazioni.js';
 import { grafici, cambiaGiorno } from './grafici.js';
 
-const VERSIONE = '1.3.0';   // uguale a quella di sw.js: si cambiano insieme
+const VERSIONE = '1.4.0';   // uguale a quella di sw.js: si cambiano insieme
 const $ = id => document.getElementById(id);
 
 // ---------------------------------------------------------------- aggiornamento della pagina

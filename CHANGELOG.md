@@ -1,5 +1,11 @@
 # Versioni della web app
 
+## 1.4.0
+- Impostazioni, Ambientale: nuovi allarmi **Luce di notte e luci spente** e **Non scalda**.
+- Impostazioni, Luci: **Giornata tipo**, il giorno di riferimento per la luce. Nella pagina Grafici si vede tratteggiato, con la media dei due
+  sensori di luce a luci accese e la differenza in percentuale.
+- Serve la centralina 2.16.0: con una più vecchia queste voci non si possono cambiare.
+
 ## 1.3.0
 - Secondo sensore di luce: **LUX ambiente centrale** nella pagina Dati e nel grafico con LED 1 e neon 1. Il primo si chiama
   **LUX Centralina** e sta nella pagina Ambiente. Serve la centralina 2.15.0: con una più vecchia si legge "non disponibile".

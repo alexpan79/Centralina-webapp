@@ -245,12 +245,13 @@ li { margin: 6px 0; }
 .grafico text { fill: var(--grigio); font-size: 11px; }
 .g_riga { stroke: var(--bordo); }
 .g_linea { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.g_tipo { stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linecap: butt; opacity: .7; }
 .g_neon { fill: var(--verde); opacity: .3; } .g_led { fill: var(--ambra); opacity: .75; }
 .vuoto { padding: 50px 0; text-align: center; color: var(--grigio); }
 .legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 600; }
 .voce { display: flex; align-items: center; gap: 6px; }
 .voce::before { content: ""; width: 14px; height: 12px; background: var(--blu); }
-.v_lux::before { height: 3px; } .v_led::before { background: var(--ambra); } .v_neon::before { background: var(--verde); opacity: .4; }
+.v_lux::before { height: 3px; } .v_tipo::before { height: 0; background: none; border-top: 2px dashed var(--blu); opacity: .7; } .v_led::before { background: var(--ambra); } .v_neon::before { background: var(--verde); opacity: .4; }
 
 /* Test */
 .errore { margin-top: 10px; padding: 10px 12px; border-left: 4px solid var(--c); border-radius: 8px; background: var(--incavo); }

@@ -11,7 +11,7 @@ function base(ms) {
   const ora = oraItaliana(ms).slice(11, 16);
   const giorno = ora >= '07:30' && ora < '20:00', vent = ora >= '08:00' && ora < '20:00';
   return {
-    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.15.0', ora: oraItaliana(ms), fonte: 'NTP',
+    v: 1, t: 'stato', ts: Math.floor(ms / 1000), fw: '2.16.0', ora: oraItaliana(ms), fonte: 'NTP',
     acceso: 275400 + Math.floor(ms / 1000) % 3600,
     t_amb: d1(20.8 + onda * .3), u_amb: d1(52 + onda), amb_da: 'amb1',
     t_amb1: d1(20.8 + onda * .3), u_amb1: d1(52 + onda), t_amb2: d1(21 + onda * .3), u_amb2: d1(51.2 + onda),
@@ -40,12 +40,14 @@ function letture(ms, s) {
   const fatte = s.prom.antipar ? 1 : 2;
   return {
     prog_elenco: { in_uso: s.luci.programma ?? -1, programmi, naturale: { crepuscolo: false, anticipo: 0, posticipo: 0, ore_min: '11:00', ore_max: '15:00' } },
-    luci_leggi: { ...uso, gruppo2_uguale: true, nott_attiva: false, nott_livello: 5, led_giorno: 4, led3_max: 100 },
+    luci_leggi: { ...uso, gruppo2_uguale: true, nott_attiva: false, nott_livello: 5, led_giorno: 4, led3_max: 100, giornata_tipo: giornoFa(ms, 1) },
     clima_leggi: { risc_attivo: true, soglia: 20, margine: 1, soglia_ridotta: 16, risc_fasce: [],
       vent_attiva: true, fasce: [{ da: '08:00', a: '20:00' }], vent_co2: true, co2_on: 1200, co2_off: 1000, vent_umid: true, umid_on: 58, umid_off: 53,
       vent_ritardo: 5, vent_min_acceso: 10, vent_min_spento: 5, vent_t_min: 16,
       all_attivi: true, all_t_min: 15, all_t_max: 27, all_u_min: 35, all_u_max: 60, all_ritardo: 10, all_rientro_t: .5, all_rientro_u: 3,
-      nido_attivi: false, nido_t_min: 33, nido_t_max: 35 },
+      nido_attivi: false, nido_t_min: 33, nido_t_max: 35,
+      notte_attivo: false, notte_lux: 0, notte_minuti: 10, luci_attivo: false, luci_lux: 0, luci_minuti: 10,
+      calore_attivo: false, calore_minuti: 0, calore_salita: .5 },
     corr_leggi: { amb1_t: { v: 0, p: 0, min: -5, max: 5 }, amb1_u: { v: 0, p: 0, min: -15, max: 15 }, amb2_t: { v: -.9, p: -.9, min: -5, max: 0 },
                   amb2_u: { v: 6.2, p: 6.2, min: -15, max: 15 }, nido_t: { v: 0, p: 0, min: -5, max: 5 } },
     antipar_elenco: { elenco: [{ nome: 'Antiparassitario di prova', data: giornoFa(ms, fatte === 1 ? 15 : 24), dosi: 3, intervallo: 15, fatte,
@@ -168,7 +170,7 @@ export function avviaDemo(ascolta) {
     const c = { rete: 'collegato', online: true, stato: base(ms), ricevuto: ms };
     cambia(c.stato, c, ms);
     c.letti = letture(ms, c.stato);
-    c.storico = storico;
+    c.storico = (giorno, tipo) => [storico(giorno), tipo && storico(tipo)];
     ascolta(c);
   }
   manda();

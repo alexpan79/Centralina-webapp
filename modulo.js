@@ -6,7 +6,7 @@ import { crea } from './disegni.js';
 // ---------------------------------------------------------------- pulsante che apre un modulo
 
 // campi: { k: nome nel protocollo, nome, tipo, v: valore di adesso, ... }. Tipi: sino, numero (min, max, dec, unita), ora, durata,
-// data (iso = formato del protocollo), testo (max), scelta (voci), bit (voci), fasce.
+// data (iso = formato del protocollo, vuota = si può togliere), testo (max), scelta (voci), bit (voci), fasce.
 export function modifica(s, titolo, comando, campi, { scritta = 'Modifica', fissi = {}, avviso = '', nuovo = false } = {}) {
   if (D.manca(s?.comandi)) return null;
   const b = crea('button', 'azione', scritta);
@@ -87,6 +87,7 @@ const TIPI = {
   data(c) {
     const i = casella('date', c.iso ? c.v : giornoIso(c.v));
     return [etichetta(c.nome, i), () => {
+      if (c.vuota && !i.value && !i.validity?.badInput) return '';
       if (!/^\d{4}-\d\d-\d\d$/.test(i.value)) throw new Error(`${c.nome}: manca la data`);
       return c.iso ? i.value : giornoIt(i.value);
     }];
@@ -127,7 +128,7 @@ function scritto(c, v) {
   if (c.tipo === 'numero') return D.numero(v, c.dec ?? 0) + (c.unita ? ' ' + c.unita : '');
   if (c.tipo === 'bit') return c.voci.filter((_, n) => v & 1 << n).join(', ') || 'nessuno';
   if (c.tipo === 'fasce') return v.map(f => `${f.da}-${f.a}`).join(', ') || 'nessuna';
-  if (c.tipo === 'data' && c.iso) return giornoIt(v);
+  if (c.tipo === 'data' && c.iso) return v ? giornoIt(v) : 'nessuna';
   return String(v);
 }
 

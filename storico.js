@@ -11,7 +11,7 @@ const aspetta = ms => new Promise(f => setTimeout(f, ms));
 // comando: manda un comando e aspetta la risposta. avvisa: c'è qualcosa di nuovo da disegnare.
 export function creaStorico(comando, avvisa) {
   const giorni = new Map();      // i giorni già letti restano finché l'app è aperta
-  let voluto = null, visto = false, gira = false, finito = false;
+  let voluto = null, altro = null, visto = false, gira = false, finito = false;
 
   function nuovo() {
     const g = { da: { dati: 0, luce: 0 }, letto: 0, riprova: 0, lettura: '', avviso: '' };
@@ -26,6 +26,9 @@ export function creaStorico(comando, avvisa) {
     return adesso >= g.riprova && (!g.letto || adesso - g.letto > RILEGGI_MS);
   }
 
+  // Quale giorno leggere adesso: prima quello mostrato, poi la giornata tipo
+  const daLeggere = () => [voluto, altro].find(x => x && serve(giorni.get(x)));
+
   // Un giro di letture del giorno. false = interrotto: errore, giorno cambiato o pagina chiusa
   async function leggi(giorno, g) {
     for (const [cosa, nome, liste] of PARTI) {
@@ -35,7 +38,7 @@ export function creaStorico(comando, avvisa) {
         visto = false;
         if (finito) return false;
         avvisa();                // ridisegnando, la pagina Grafici richiama chiedi(): se non lo fa è chiusa
-        if (!visto || voluto !== giorno || document.hidden) return false;
+        if (!visto || daLeggere() !== giorno || document.hidden) return false;
         const r = await comando('storico_leggi', { giorno, cosa, da: g.da[cosa] });
         if (finito) return false;
         if (r.nonMandato) {      // collegamento non ancora pronto: non è un errore, si riprende appena torna
@@ -71,29 +74,30 @@ export function creaStorico(comando, avvisa) {
   async function lavora() {
     gira = true;
     while (!finito) {
-      const giorno = voluto;
+      const mostrato = voluto;
       await aspetta(ATTESA_MS);
-      if (giorno !== voluto) continue;
+      if (mostrato !== voluto) continue;
+      const giorno = daLeggere();
+      if (!giorno) break;
       const g = giorni.get(giorno);
-      if (!g || !serve(g)) break;
       const tutto = await leggi(giorno, g);
       g.lettura = '';
       g.perc = 0;
-      if (!tutto && giorno === voluto) break;   // si riprende quando la pagina si ridisegna
+      if (!tutto && mostrato === voluto) break;   // si riprende quando la pagina si ridisegna
     }
     gira = false;
     if (!finito) avvisa();
   }
 
   return {
-    // Valori del giorno arrivati finora. Se serve comincia a leggerli.
-    chiedi(giorno) {
+    // Valori arrivati finora del giorno mostrato e della giornata tipo (null = non serve). Se serve comincia a leggerli.
+    chiedi(giorno, tipo = null) {
       voluto = giorno;
+      altro = tipo;
       visto = true;
-      if (!giorni.has(giorno)) giorni.set(giorno, nuovo());
-      const g = giorni.get(giorno);
-      if (!gira && !finito && serve(g) && !document.hidden) lavora();
-      return g;
+      for (const x of [giorno, tipo]) if (x && !giorni.has(x)) giorni.set(x, nuovo());
+      if (!gira && !finito && daLeggere() && !document.hidden) lavora();
+      return [giorni.get(giorno), tipo && giorni.get(tipo)];
     },
     ferma() { finito = true; },
   };

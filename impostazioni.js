@@ -11,7 +11,7 @@ const tessera = (dove, simbolo, tinta, titolo, spiega) => {
   return a;
 };
 
-const gradi = v => D.valore(v, '°C', 1), perc = v => D.valore(v, '%'), minuti = v => D.valore(v, 'min'), ppm = v => D.valore(v, 'ppm');
+const gradi = v => D.valore(v, '°C', 1), perc = v => D.valore(v, '%'), minuti = v => D.valore(v, 'min'), ppm = v => D.valore(v, 'ppm'), lux = v => D.valore(v, 'lux');
 
 function menu(s) {
   const daFare = n => D.manca(n) ? '' : n > 0 ? `${n} da fare oggi` : 'Niente da fare oggi';
@@ -33,7 +33,9 @@ const menuClima = () => [crea('div', 'menu',
   tessera('auto', 'aria', 't_acqua', 'CO2 e umidità'),
   tessera('all_amb', 'attenzione', 't_arancio', 'Allarmi ambiente'),
   tessera('all_nido', 'nido', 't_viola', 'Allarmi nido'),
-  tessera('all_tempi', 'campana', 't_ambra', 'Tempi allarmi'))];
+  tessera('all_tempi', 'campana', 't_ambra', 'Tempi allarmi'),
+  tessera('all_luce', 'lampo', 't_cielo', 'Allarmi luce'),
+  tessera('all_calore', 'fiamma', 't_rosso', 'Non scalda'))];
 
 const fasce = (elenco, vuoto) => !elenco ? [] : elenco.length
   ? elenco.map((f, n) => riga(`Fascia ${n + 1}`, { testo: `dalle ${f.da} alle ${f.a}` })) : [riga('Fasce', { testo: vuoto })];
@@ -53,9 +55,15 @@ function sezioneLuci(s, { luci_leggi: i }) {
       { k: 'led3_max', nome: 'Potenza massima del LED 3', tipo: 'numero', min: 5, max: 100, unita: '%', v: i.led3_max },
       { k: 'nott_attiva', nome: 'Accendi la luce notturna', tipo: 'sino', v: i.nott_attiva },
       { k: 'nott_livello', nome: 'Luminosità della luce notturna', tipo: 'numero', min: 1, max: 50, unita: '%', v: i.nott_livello }]),
+    scheda(testata('grafico', 'verde', 'Giornata tipo'), riga('Giorno', D.manca(i.giornata_tipo) ? D.valore(null, '', 0, VECCHIA)
+        : { testo: i.giornata_tipo ? D.dataBreve(i.giornata_tipo) : 'nessuno' }),
+      nota('Il giorno di riferimento per la luce: nella pagina Grafici gli altri giorni si confrontano con lui. Può essere oggi, un giorno futuro o uno già registrato.'),
+      !D.manca(i.giornata_tipo) && modifica(s, 'Giornata tipo', 'luci_cambia', [
+        { k: 'giornata_tipo', nome: 'Giorno (vuoto = nessuno)', tipo: 'data', iso: true, vuota: true, v: i.giornata_tipo }])),
     nota('Alba, tramonto e ore di luce si scelgono solo nella pagina Programmi.')].filter(Boolean);
 }
 
+const VECCHIA = 'serve la centralina 2.16.0';
 const conClima = f => (s, { clima_leggi: k }) => k && [scheda(...f(k, s))];
 
 // Temperatura del riscaldamento: una casella libera, con - e + per ritoccarla. I limiti sono gli stessi della centralina.
@@ -190,6 +198,26 @@ const SEZIONI = {
       { k: 'all_ritardo', nome: 'Ritardo', tipo: 'numero', min: 1, max: 120, unita: 'min', dec: 0, v: k.all_ritardo },
       { k: 'all_rientro_t', nome: 'Rientro temperatura', tipo: 'numero', min: .1, max: 5, unita: '°C', dec: 1, v: k.all_rientro_t },
       { k: 'all_rientro_u', nome: 'Rientro umidità', tipo: 'numero', min: 1, max: 20, unita: '%', dec: 0, v: k.all_rientro_u }])])],
+  all_luce: ['Allarmi luce', 'clima', conClima((k, s) => D.manca(k.notte_attivo) ? [nota('Non disponibile: ' + VECCHIA + '.')] : [
+    rigaSiNo('Luce accesa di notte', k.notte_attivo), riga('Luce oltre', lux(k.notte_lux)), riga('Per almeno', minuti(k.notte_minuti)),
+    nota("Con le luci spente e buio anche fuori. Prima di accenderlo leggere i lux di notte, al buio, e mettere un valore un po' più alto."),
+    modifica(s, 'Luce accesa di notte', 'clima_cambia', [
+      { k: 'notte_attivo', nome: 'Avvisami', tipo: 'sino', v: k.notte_attivo },
+      { k: 'notte_lux', nome: 'Luce oltre', tipo: 'numero', min: 0, max: 1000, unita: 'lux', dec: 0, v: k.notte_lux },
+      { k: 'notte_minuti', nome: 'Per almeno', tipo: 'numero', min: 1, max: 120, unita: 'min', dec: 0, v: k.notte_minuti }]),
+    rigaSiNo('Luci che non si accendono', k.luci_attivo), riga('Luce sotto', lux(k.luci_lux)), riga('Per almeno', minuti(k.luci_minuti)),
+    nota("Controlla LUX ambiente centrale con la luce a regime. Prima di accenderlo leggere i lux a luci accese, in un'ora buia, e mettere circa la metà."),
+    modifica(s, 'Luci che non si accendono', 'clima_cambia', [
+      { k: 'luci_attivo', nome: 'Avvisami', tipo: 'sino', v: k.luci_attivo },
+      { k: 'luci_lux', nome: 'Luce sotto', tipo: 'numero', min: 0, max: 20000, unita: 'lux', dec: 0, v: k.luci_lux },
+      { k: 'luci_minuti', nome: 'Per almeno', tipo: 'numero', min: 1, max: 120, unita: 'min', dec: 0, v: k.luci_minuti }])])],
+  all_calore: ['Non scalda', 'clima', conClima((k, s) => D.manca(k.calore_attivo) ? [nota('Non disponibile: ' + VECCHIA + '.')] : [
+    rigaSiNo('Avvisa se non scalda', k.calore_attivo), riga('Acceso da', minuti(k.calore_minuti)), riga('Senza salire di', gradi(k.calore_salita)),
+    nota('Il riscaldamento è acceso ma la temperatura non sale. Prima di accenderlo guardare nei grafici quanto ci mette, e mettere un tempo più lungo.'),
+    modifica(s, 'Non scalda', 'clima_cambia', [
+      { k: 'calore_attivo', nome: 'Avvisami', tipo: 'sino', v: k.calore_attivo },
+      { k: 'calore_minuti', nome: 'Acceso da (almeno 10 per usarlo)', tipo: 'numero', min: 0, max: 600, unita: 'min', dec: 0, v: k.calore_minuti },
+      { k: 'calore_salita', nome: 'Senza salire di', tipo: 'numero', min: .1, max: 5, unita: '°C', dec: 1, v: k.calore_salita }])])],
   antipar: ['Antiparassitari', '', trattamenti('antipar_elenco', 'scudo', 'antipar')],
   medicin: ['Medicinali', '', trattamenti('medic_elenco', 'pillole', 'medic')],
   rete: ['Rete Wi-Fi', '', s => [scheda(riga('Wi-Fi della centralina', D.siNo(s.rete?.wifi, 'collegato', 'non collegato')),
